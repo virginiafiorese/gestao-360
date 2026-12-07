@@ -132,6 +132,9 @@ h2{font:800 18px/1.2 var(--f-ui);color:var(--ink);margin:26px 2px 10px}
 @keyframes up{from{transform:translateY(24px)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){#sheet .pn{animation:none}}
 .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.shtop{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin:-4px 0 10px}.shtop .grab{margin:0 auto}.shtop::after{content:'';width:96px}
+.voltar{display:inline-flex;align-items:center;gap:4px;min-height:44px;min-width:96px;padding:0 12px 0 6px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:800 16px/1 var(--f-ui);flex:none;cursor:pointer}
+.voltar svg{width:22px;height:22px}
 .sh-title{font:400 23px/1.2 var(--f-sign);margin:0 0 6px;color:var(--ink)}
 .sh-sub{color:var(--muted);margin:0 0 14px}
 .pays{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -253,6 +256,7 @@ const NICHOS = {
 };
 const FORMAS = {pix:{n:'Pix',e:'⚡',i:'pix'},cartao:{n:'Cartão',e:'💳',i:'cartao'},dinheiro:{n:'Dinheiro',e:'💵',i:'dinheiro'},fiado:{n:'Fiado',e:'📒',i:'caderno'}};
 const ICONES={
+voltar:'<path d="M15 5l-7 7 7 7"/>',
   casa:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   carrinho:'<circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 7H6"/>',
   recibo:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
@@ -284,7 +288,7 @@ const LIB_SCAN='lib/html5-qrcode.min.js';
 
 /* ---------- Estado ---------- */
 let S = load();
-let ui = {tab:'home', cart:{}, periodo:'hoje', gastoTab:'abrir', sheetData:{}};
+let ui = {tab:'home', cart:{}, periodo:'hoje', gastoTab:'abrir', sheetData:{}, hist:[], pilha:[]};
 function blank(){return {negocio:null,produtos:[],categorias:[],clientes:[],vendas:[],gastos:[],recebimentos:[],fechamentos:[],os:[],orcamentos:[],cancelamentos:[],modo:'dono'}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.vendas){sanear(s);s.fechamentos=s.fechamentos||[];s.os=s.os||[];s.orcamentos=s.orcamentos||[];s.modo=s.modo||'dono';if(s.negocio&&!s.negocio.mods)s.negocio.mods=modsPadrao(s.negocio.nicho);return s}}catch(e){}return blank()}
 const isAj=()=>S.modo==='ajudante';
@@ -438,6 +442,23 @@ function loadLib(src){return libP[src]||(libP[src]=new Promise((res,rej)=>{const
 
 /* ---------- Render ---------- */
 const $app=document.getElementById('app');
+// ---------- Voltar: botão na tela, nas janelas e o "voltar" do celular ----------
+const raizTab=()=>isAj()?'vender':'home';
+function marca(){ui.hist.push({tab:ui.tab,vsub:ui.vsub});if(ui.hist.length>30)ui.hist.shift()}
+function podeVoltarTela(){return ui.hist.length>0||ui.tab!==raizTab()||(!!ui.vsub&&ui.vsub!=='vender')}
+function podeVoltar(){return $sheet.classList.contains('open')||(!!S.negocio&&podeVoltarTela())}
+function voltar(){
+  if($sheet.classList.contains('open')){
+    const ant=ui.pilha.pop();if(!ant)return closeSheet();
+    ui.trocar=true;ui.sheetData=ant.dados||{};openSheet(ant.html);return}
+  if(!S.negocio)return;
+  const tabs=isAj()?['vender','gastos','fechar']:['home','vender','gastos','fiado','numeros'];
+  let h=ui.hist.pop();while(h&&!tabs.includes(h.tab))h=ui.hist.pop();
+  if(h){ui.tab=h.tab;ui.vsub=h.vsub}else if(ui.tab==='vender'&&ui.vsub&&ui.vsub!=='vender')ui.vsub='vender';else{ui.tab=raizTab();ui.vsub='vender'}
+  if(ui.tab==='fechar')ui.fech=ui.fech||{};
+  window.scrollTo(0,0);render()}
+try{history.replaceState({g360:0},'');history.pushState({g360:1},'')}catch(e){}
+addEventListener('popstate',()=>{if(podeVoltar()){voltar();try{history.pushState({g360:1},'')}catch(e){}}else{try{history.back()}catch(e){}}});
 function render(){
   try{document.body.style.zoom=(S.negocio?S.negocio.grande:ui.sheetData.grande)?'1.18':''}catch(e){}
   if(!S.negocio){$app.innerHTML=vOnboarding();return}
@@ -447,7 +468,7 @@ function render(){
     :[['home','casa','Início'],['vender','carrinho','Vender'],['gastos','recibo','Gastos'],['fiado','caderno','Fiado'],['numeros','grafico','Números']];
   if(isAj()&&!tabs.some(t=>t[0]===ui.tab))ui.tab='vender';
   $app.innerHTML=`
-  <header class="top"><div class="logo" aria-hidden="true">360°</div><div class="letreiro"><h1>${esc(S.negocio.nome)}</h1><small>${isAj()?'Ajudante: '+esc(ajNome())+' · ':n.e+' '}${titles[ui.tab]}</small></div>
+  <header class="top">${podeVoltarTela()?`<button class="voltar" data-a="voltar" aria-label="Voltar para a tela anterior">${ic('voltar')}Voltar</button>`:`<div class="logo" aria-hidden="true">360°</div>`}<div class="letreiro"><h1>${esc(S.negocio.nome)}</h1><small>${isAj()?'Ajudante: '+esc(ajNome())+' · ':n.e+' '}${titles[ui.tab]}</small></div>
   ${isAj()?`<button class="iconbtn" data-a="sairAjudante" aria-label="Voltar para o dono">${ic('cadeado')}</button>`:`<button class="iconbtn" data-a="ajustes" aria-label="Ajustes">${ic('ajustes')}</button>`}</header>
   ${S.demo&&!isAj()?`<div class="demo"><span>Dados de exemplo: não são do seu negócio</span><button data-a="reset">Apagar</button></div>`:''}
   ${isAj()?`<div class="ajbar">Modo ajudante: só vender, lançar gastos e fechar o dia</div>`:''}
@@ -805,8 +826,13 @@ function shRelMei(sel){
 /* ---------- Bottom sheet ---------- */
 const $sheet=document.getElementById('sheet'),$pn=$sheet.querySelector('.pn');
 let focoAntes=null;
-function openSheet(html){stopScan();if(!$sheet.classList.contains('open'))focoAntes=document.activeElement;$pn.innerHTML='<div class="grab"></div>'+html;$sheet.classList.add('open');$app.inert=true;const tt=document.querySelector('.toast');if(tt){tt.style.top='16px';tt.style.bottom='auto'}const t=$pn.querySelector('.sh-title');$sheet.setAttribute('aria-label',t?t.textContent.trim():'Janela');$pn.scrollTop=0;try{$pn.focus({preventScroll:true})}catch(e){}hydratePhotos($pn)}
-function closeSheet(){stopScan();$sheet.classList.remove('open');$app.inert=false;$pn.innerHTML='';ui.sheetData={};if(focoAntes&&document.contains(focoAntes)){try{focoAntes.focus({preventScroll:true})}catch(e){}}focoAntes=null}
+const tituloDe=h=>{const m=/class="sh-title"[^>]*>([\s\S]*?)<\/p>/.exec(h||'');return m?m[1].replace(/<[^>]+>/g,'').trim():''};
+function openSheet(html){stopScan();const aberto=$sheet.classList.contains('open');if(!aberto){focoAntes=document.activeElement;ui.pilha=[]}
+  else{const atual=$pn.dataset.html||'',tA=tituloDe(atual),tN=tituloDe(html),i=tN?ui.pilha.findIndex(x=>tituloDe(x.html)===tN):-1;
+    if(i>=0)ui.pilha=ui.pilha.slice(0,i);else if(!ui.trocar&&!(tA&&tA===tN))ui.pilha.push({html:atual,dados:{...ui.sheetData}})}
+  ui.trocar=false;$pn.dataset.html=html;
+  $pn.innerHTML='<div class="shtop"><button class="voltar" data-a="voltar" aria-label="Voltar para a tela anterior">'+ic('voltar')+'Voltar</button><div class="grab"></div></div>'+html;$sheet.classList.add('open');$app.inert=true;const tt=document.querySelector('.toast');if(tt){tt.style.top='16px';tt.style.bottom='auto'}const t=$pn.querySelector('.sh-title');$sheet.setAttribute('aria-label',t?t.textContent.trim():'Janela');$pn.scrollTop=0;try{$pn.focus({preventScroll:true})}catch(e){}hydratePhotos($pn)}
+function closeSheet(){stopScan();ui.pilha=[];ui.trocar=false;$sheet.classList.remove('open');$app.inert=false;$pn.innerHTML='';$pn.dataset.html='';ui.sheetData={};if(focoAntes&&document.contains(focoAntes)){try{focoAntes.focus({preventScroll:true})}catch(e){}}focoAntes=null}
 async function hydratePhotos(root=document){for(const im of root.querySelectorAll('img[data-foto]')){const d=await idb.get(im.dataset.foto);if(d)im.src=d;else im.style.visibility='hidden'}}
 
 /* ---------- Toast ---------- */
@@ -980,7 +1006,7 @@ function shPixCliente(id){
   <button class="btn green" data-a="pixRecebi" data-id="${id}">Recebi ${brl(s)} no Pix</button>
   <button class="btn link" data-a="verCliente" data-id="${id}">Voltar</button>`);
 }
-function ask(msg,yes,fn,cls){ui.pending=fn;openSheet(`<p class="sh-title" style="margin:8px 0 6px">${esc(msg)}</p><button class="btn ${cls||'red'}" data-a="askYes">${esc(yes)}</button><button class="btn link" data-a="closeSheet">Cancelar</button>`)}
+function ask(msg,yes,fn,cls){ui.pending=fn;openSheet(`<p class="sh-title" style="margin:8px 0 6px">${esc(msg)}</p><button class="btn ${cls||'red'}" data-a="askYes">${esc(yes)}</button><button class="btn link" data-a="voltar">Cancelar</button>`)}
 
 /* ---------- Fechar o dia ---------- */
 function caixaHoje(troco){
@@ -1089,6 +1115,7 @@ function shAjustes(){
   <h2>Produtos e preços</h2>
   <div class="list">${S.produtos.map(p=>`<button class="row" data-a="editProd" data-id="${p.id}"><div class="ic n">${esc(p.emoji)}</div><div class="t"><b>${esc(p.nome)}</b>${p.custo!=null||temEstoque(p)?`<small>${p.custo!=null?'custa '+brl(p.custo):''}${p.custo!=null&&temEstoque(p)?' · ':''}${temEstoque(p)?'tem '+p.estoque:''}</small>`:''}</div><div class="val">${brl(p.preco)}</div></button>`).join('')}</div>
   <button class="btn ghost" data-a="editProd">+ Novo produto</button>
+  <label class="btn ghost" style="cursor:pointer">Carregar cardápio pronto<input type="file" id="cardapio" accept="application/json,.json" hidden></label>
   ${m.estoque?`<button class="btn ghost" data-a="estoque">Ver estoque</button>`:''}
   <h2>Funções extras</h2>
   <div class="list">${MODS.map(([k,e,t,dsc])=>`<button class="row" data-a="mod" data-v="${k}"><div class="ic n">${e}</div><div class="t"><b>${t}</b><small>${dsc}</small></div><span class="status-pill ${m[k]?'st-pronto':'st-fila'}">${m[k]?'Ligado':'Desligado'}</span></button>`).join('')}</div>
@@ -1177,9 +1204,10 @@ function gerarDemo(){
 
 /* ---------- Ações ---------- */
 const A={
-  tab(d){ui.tab=d.v;if(d.v==='fechar')ui.fech={};window.scrollTo(0,0);render()},
+  tab(d){if(d.v!==ui.tab)marca();ui.tab=d.v;if(d.v==='fechar')ui.fech={};window.scrollTo(0,0);render()},
   closeSheet,
-  askYes(){const f=ui.pending;ui.pending=null;if(f)f()},
+  voltar(){voltar()},
+  askYes(){const f=ui.pending;ui.pending=null;ui.trocar=true;try{if(f)f()}finally{ui.trocar=false}},
   pickNicho(d){ui.sheetData.nome=document.getElementById('obNome')?.value||'';ui.sheetData.aceite=!!document.getElementById('obAceite')?.checked;ui.sheetData.nicho=d.v;render()},
   criar(d){
     const nome=(document.getElementById('obNome').value||'').trim();const nicho=ui.sheetData.nicho;
@@ -1194,6 +1222,7 @@ const A={
     ui.sheetData={};save();
     if(d.demo)gerarDemo();
     ui.tab='home';window.scrollTo(0,0);render();
+    cardapioDoLink();
   },
   add(d){ui.cart[d.id]=(ui.cart[d.id]||0)+1;vib();render()},
   sub(d){ui.cart[d.id]=Math.max(0,(ui.cart[d.id]||0)-1);if(!ui.cart[d.id])delete ui.cart[d.id];render()},
@@ -1215,7 +1244,7 @@ const A={
     if(d.fiado)return shPrazo(novo.id);
     closeSheet();render();toast('Cliente cadastrado ✓');
   },
-  novoCliente(){ui.sheetData={};openSheet(`<p class="sh-title">Novo cliente</p>${formCliente()}<button class="btn pri" data-a="salvarCliente">Salvar</button><button class="btn link" data-a="closeSheet">Cancelar</button>`)},
+  novoCliente(){ui.sheetData={};openSheet(`<p class="sh-title">Novo cliente</p>${formCliente()}<button class="btn pri" data-a="salvarCliente">Salvar</button><button class="btn link" data-a="voltar">Cancelar</button>`)},
   editCliente(d){const c=cliente(d.id);ui.sheetData={editId:d.id};openSheet(`<p class="sh-title">Editar cliente</p>${formCliente(c)}<button class="btn pri" data-a="salvarCliente">Salvar</button><button class="btn link" data-a="verCliente" data-id="${d.id}">Voltar</button>`)},
   verCliente(d){shCliente(d.id)},
   shReceber(d){shReceber(d.id)},
@@ -1244,8 +1273,8 @@ const A={
   gRec(d){guardaGasto();ui.sheetData.rec=!!d.v;shGasto()},
   gMais(){guardaGasto();ui.sheetData.mais=true;const y=$pn.scrollTop;shGasto();$pn.scrollTop=y},
   pararRec(d){const g=S.gastos.find(x=>x.id===d.id);if(!g)return;const se=g.serie||g.id;S.gastos.forEach(x=>{if((x.serie||x.id)===se)x.rec=false});S.gastos=S.gastos.filter(x=>!(x.serie===se&&x.auto&&x.status==='aberto'&&x.id!==g.id));save();render();shVerGasto(g.id);toast('Não vai mais repetir')},
-  vsub(d){ui.vsub=d.v;window.scrollTo(0,0);render()},
-  irFila(){ui.tab='vender';ui.vsub='fila';window.scrollTo(0,0);render()},
+  vsub(d){if(d.v!==ui.vsub)marca();ui.vsub=d.v;window.scrollTo(0,0);render()},
+  irFila(){marca();ui.tab='vender';ui.vsub='fila';window.scrollTo(0,0);render()},
   novaOS(){ui.sheetData={};shNovaOS()},
   osSel(d){guardaOS();const s=ui.sheetData.sel;if(s[d.id])delete s[d.id];else s[d.id]=1;const y=$pn.scrollTop;shNovaOS();$pn.scrollTop=y},
   salvarOS(){guardaOS();const d=ui.sheetData,err=t=>document.getElementById('osErr').textContent=t;
@@ -1271,7 +1300,7 @@ const A={
     openSheet(`<p class="sh-title">Orçamento salvo</p><p class="sh-sub">${esc(o.nome)} · ${brl(o.total)} · vale até ${fdata(o.validade)}</p>
     <a class="btn green" style="text-decoration:none" href="${orcLink(o)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
     <button class="btn ghost" data-a="vsubOrc">Ver orçamentos</button><button class="btn link" data-a="closeSheet">Fechar</button>`)},
-  vsubOrc(){closeSheet();ui.vsub='orc';render()},
+  vsubOrc(){closeSheet();marca();ui.vsub='orc';render()},
   verOrc(d){shVerOrc(d.id)},
   orcCobrar(d){const o=S.orcamentos.find(x=>x.id===d.id);cobrarItens(o.itens);ui.orcCobrar=o.id;ui.osCobrar=null;ui.vsub='vender';render();shCobrar()},
   orcFila(d){const o=S.orcamentos.find(x=>x.id===d.id);const os={id:uid(),ts:Date.now(),ident:o.nome,tel:o.tel,itens:o.itens.map(i=>({...i})),total:o.total,status:'fila'};S.os.push(os);o.status='aprovado';o.osId=os.id;save();closeSheet();ui.vsub='fila';render();toast(`${o.nome} entrou na fila ✓`)},
@@ -1349,7 +1378,7 @@ const A={
     if(pin.length!==4)return err('A senha precisa ter 4 números.');
     S.negocio.ajudante={nome,pin};save();shAjustes();toast('Ajudante salvo ✓');
   },
-  entrarAjudante(){S.modo='ajudante';ui.tab='vender';ui.cart={};save();closeSheet();window.scrollTo(0,0);render();toast('Modo ajudante ligado. Pode passar o celular.')},
+  entrarAjudante(){S.modo='ajudante';ui.tab='vender';ui.hist=[];ui.vsub='vender';ui.cart={};save();closeSheet();window.scrollTo(0,0);render();toast('Modo ajudante ligado. Pode passar o celular.')},
   sairAjudante:shSenha,
   confSenha(){
     const n=S.negocio,agora=Date.now(),inp=document.getElementById('pinIn'),err=t=>{document.getElementById('pinErr').textContent=t;inp.value=''};
@@ -1359,7 +1388,7 @@ const A={
       if(n.pinErros>=5){n.pinErros=0;n.pinBloqueio=agora+5*60e3;save();return err(`Bloqueado por muitas tentativas. Tente de novo às ${fhora(n.pinBloqueio)}.`)}
       save();return err(`Senha errada. Restam ${5-n.pinErros} tentativa${5-n.pinErros>1?'s':''}.`)}
     n.pinErros=0;n.pinBloqueio=null;
-    S.modo='dono';ui.tab='home';save();closeSheet();window.scrollTo(0,0);render();toast('Bem-vindo de volta ✓');
+    S.modo='dono';ui.tab='home';ui.hist=[];ui.vsub='vender';save();closeSheet();window.scrollTo(0,0);render();toast('Bem-vindo de volta ✓');
   },
   letra(d){S.negocio.grande=!!d.v;save();render();shAjustes()},
   salvarAjustes(){lerAjustes();save();render();toast('Salvo ✓')},
@@ -1383,7 +1412,7 @@ const A={
   },
   backupVelho(){try{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gestao360-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Não foi possível baixar aqui.')}},
   demo(d){if(!d.ok)return ask('Adicionar 30 dias de vendas e gastos de exemplo?','Sim, adicionar',()=>A.demo({ok:1}),'pri');gerarDemo();closeSheet();render();toast('Dados de exemplo criados')},
-  reset(d){if(!d.ok)return ask('Apagar TODOS os dados deste aparelho?','Sim, apagar tudo',()=>A.reset({ok:1}));try{localStorage.removeItem(KEY)}catch(e){}S=blank();ui={tab:'home',cart:{},periodo:'hoje',sheetData:{}};closeSheet();render()},
+  reset(d){if(!d.ok)return ask('Apagar TODOS os dados deste aparelho?','Sim, apagar tudo',()=>A.reset({ok:1}));try{localStorage.removeItem(KEY)}catch(e){}S=blank();ui={tab:'home',cart:{},periodo:'hoje',sheetData:{},hist:[],pilha:[]};closeSheet();render()},
 };
 
 document.addEventListener('click',e=>{
@@ -1431,9 +1460,30 @@ document.addEventListener('change',async e=>{
   }catch(x){scanMsg('Não deu para ler a foto agora.')}
 });
 document.getElementById('cam').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ui.sheetData.foto=await compress(f);shGasto();document.getElementById('gValor')?.focus()}catch(err){toast('Não consegui ler a foto.')}});
+function carregarCardapio(d){
+  const num=(x,def)=>{const n=Number(x);return x!==null&&x!==''&&Number.isFinite(n)?n:def},str=x=>x==null?'':String(x),arr=x=>Array.isArray(x)?x:[];
+  const lista=arr(d&&d.produtos).filter(x=>x&&str(x.nome).trim()&&num(x.preco,0)>0);
+  if(!d||d.tipo!=='cardapio'||!lista.length)return toast('Arquivo inválido.');
+  ask(`Trocar os produtos da tela de vendas pelos ${lista.length} produtos do cardápio? Suas vendas e clientes continuam.`,'Sim, trocar',()=>{
+    const antes=S.produtos,porNome={};antes.forEach(p=>porNome[p.nome.trim().toLowerCase()]=p);
+    S.produtos=lista.map(x=>{const nome=str(x.nome).trim(),v=porNome[nome.toLowerCase()];return v?{...v,nome,preco:num(x.preco,0),emoji:str(x.emoji)||v.emoji}:{id:uid(),emoji:str(x.emoji)||'🛍️',nome,preco:num(x.preco,0)}});
+    ui.cart={};save();render();shAjustes();
+    toast(`Cardápio carregado: ${lista.length} produtos ✓`,()=>{S.produtos=antes;save();render();if($sheet.classList.contains('open'))reAjustes()});
+  },'pri');
+}
+document.addEventListener('change',e=>{if(e.target.id!=='cardapio')return;const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{let d=null;try{d=JSON.parse(r.result)}catch(x){}carregarCardapio(d)};r.readAsText(f)});
 document.addEventListener('change',e=>{if(e.target.id!=='restore')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.vendas||!d.negocio)throw 0;S=sanear(d);S.modo='dono';save();closeSheet();render();toast('Cópia restaurada ✓')}catch(x){toast('Arquivo inválido.')}};r.readAsText(f)});
 
+// link do cliente com cardápio pronto: ...?cardapio=nome (arquivo em cardapios/nome.json, no mesmo site)
+function cardapioDoLink(){
+  let nome='';try{nome=new URLSearchParams(location.search).get('cardapio')||''}catch(e){}
+  if(!nome||!S.negocio)return;
+  try{history.replaceState(history.state,'',location.pathname)}catch(e){}
+  if(!/^[a-z0-9-]{1,40}$/.test(nome))return;
+  fetch('cardapios/'+nome+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d)carregarCardapio(d)}).catch(()=>{});
+}
 render();
+cardapioDoLink();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window.self)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 </script>
 </body>

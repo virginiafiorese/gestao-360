@@ -1,0 +1,196 @@
+{
+ "tipo": "cardapio",
+ "nome": "Dom Jorge Espeteria",
+ "produtos": [
+  {
+   "emoji": "🥩",
+   "nome": "Boi",
+   "preco": 14
+  },
+  {
+   "emoji": "🍗",
+   "nome": "Frango",
+   "preco": 13
+  },
+  {
+   "emoji": "🍖",
+   "nome": "Costela",
+   "preco": 14
+  },
+  {
+   "emoji": "🐖",
+   "nome": "Costela de porco",
+   "preco": 14
+  },
+  {
+   "emoji": "🍢",
+   "nome": "Kafta",
+   "preco": 15
+  },
+  {
+   "emoji": "🌭",
+   "nome": "Linguiça",
+   "preco": 14
+  },
+  {
+   "emoji": "🍢",
+   "nome": "Misto",
+   "preco": 13
+  },
+  {
+   "emoji": "🥩",
+   "nome": "Carne de sol",
+   "preco": 15
+  },
+  {
+   "emoji": "🥓",
+   "nome": "Medalhão de boi",
+   "preco": 17
+  },
+  {
+   "emoji": "🥓",
+   "nome": "Medalhão de frango",
+   "preco": 17
+  },
+  {
+   "emoji": "🧀",
+   "nome": "Queijo",
+   "preco": 17
+  },
+  {
+   "emoji": "❤️",
+   "nome": "Coração",
+   "preco": 13
+  },
+  {
+   "emoji": "🍗",
+   "nome": "Tulipa",
+   "preco": 15
+  },
+  {
+   "emoji": "🥖",
+   "nome": "Pão de alho",
+   "preco": 10
+  },
+  {
+   "emoji": "🐑",
+   "nome": "Cordeiro",
+   "preco": 17
+  },
+  {
+   "emoji": "🥩",
+   "nome": "Alcatra",
+   "preco": 16
+  },
+  {
+   "emoji": "🥗",
+   "nome": "Acompanhamentos",
+   "preco": 6
+  },
+  {
+   "emoji": "🍟",
+   "nome": "Fritas 250g",
+   "preco": 15
+  },
+  {
+   "emoji": "🍟",
+   "nome": "Fritas 500g",
+   "preco": 25
+  },
+  {
+   "emoji": "🍚",
+   "nome": "Arroz (porção)",
+   "preco": 6
+  },
+  {
+   "emoji": "🍚",
+   "nome": "Arroz (meia porção)",
+   "preco": 3
+  },
+  {
+   "emoji": "🥤",
+   "nome": "Refrigerante 1,5L",
+   "preco": 12
+  },
+  {
+   "emoji": "🥤",
+   "nome": "Refrigerante lata",
+   "preco": 6
+  },
+  {
+   "emoji": "💧",
+   "nome": "Água",
+   "preco": 4
+  },
+  {
+   "emoji": "💧",
+   "nome": "Água com gás",
+   "preco": 5
+  },
+  {
+   "emoji": "🧃",
+   "nome": "Suco",
+   "preco": 8
+  },
+  {
+   "emoji": "🍷",
+   "nome": "Vinho",
+   "preco": 8
+  },
+  {
+   "emoji": "🍹",
+   "nome": "Batida",
+   "preco": 6
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Heineken 600ml",
+   "preco": 16
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Stella 600ml",
+   "preco": 15
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Spaten 600ml",
+   "preco": 14
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Brahma/Petra/Amstel 600ml",
+   "preco": 12
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Latão Brahma",
+   "preco": 7
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Latão Amstel",
+   "preco": 7
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Latão Heineken",
+   "preco": 10
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Long neck Heineken / Zero",
+   "preco": 10
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Long neck Corona",
+   "preco": 10
+  },
+  {
+   "emoji": "🍺",
+   "nome": "Long neck Stella",
+   "preco": 10
+  }
+ ]
+}
