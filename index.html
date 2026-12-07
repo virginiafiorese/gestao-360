@@ -583,6 +583,7 @@ function vVender(){
      ${qq?`<button class="q" data-a="qtd" data-id="${p.id}" aria-label="${qq} no carrinho. Digitar quantidade">${qq}</button><button class="minus" data-a="sub" data-id="${p.id}" aria-label="Tirar um">−</button>`:''}
      ${fotoTile(p)}<div class="n">${esc(p.nome)}</div><div class="p">${brl(p.preco)}</div>${es?`<div class="stk ${low?'low':''}">${p.estoque<=0?'Acabou':'Tem '+p.estoque}</div>`:''}</div>`}).join('')}
     <div class="tile free ${ui.cart._livre?'sel':''}" data-a="livre" role="button" tabindex="0" aria-label="Outro valor">${ui.cart._livre?`<span class="q">${ic('check',20)}</span>`:''}<div class="e">${ic('mais',34)}</div><div class="n">Outro valor</div><div class="p">${ui.cart._livre?brl(ui.cart._livre):'digitar'}</div></div>
+    ${isAj()?'':`<div class="tile free" data-a="novoProdVenda" role="button" tabindex="0" aria-label="Cadastrar novo produto"><div class="e">${ic('mais',34)}</div><div class="n">Novo produto</div><div class="p">cadastrar</div></div>`}
   </div>
   ${q?`<div class="cartbar">${m.orc&&!os&&!orc?`<div class="duo"><button class="orc" data-a="novoOrc">Orçamento</button><button data-a="cobrar" style="flex:1">${meio}</button></div>`:`<button data-a="cobrar">${meio}</button>`}</div><div style="height:80px"></div>`:''}`;
 }
@@ -1173,7 +1174,7 @@ function shProd(id){
   <div class="errtxt" id="pErr"></div>
   <button class="btn pri" data-a="salvarProd" data-id="${id||''}">Salvar</button>
   ${id?`<button class="btn link" data-a="apagarProd" data-id="${id}" style="color:var(--out)">Remover produto</button>`:''}
-  <button class="btn link" data-a="ajustes">Voltar</button>`);
+  <button class="btn link" data-a="voltar">Voltar</button>`);
 }
 function rascunhoProd(id){
   const g=x=>document.getElementById(x),r={id:id||''};
@@ -1411,6 +1412,7 @@ const A={
   letra(d){S.negocio.grande=!!d.v;save();render();shAjustes()},
   salvarAjustes(){lerAjustes();save();render();toast('Salvo ✓')},
   editProd(d){ui.sheetData={};shProd(d.id)},
+  novoProdVenda(){if(isAj())return;ui.sheetData={de:'vender'};shProd()},
   prodFoto(d){document.getElementById('camProd').click()},
   tirarFotoProd(d){ui.prodDraft=rascunhoProd(d.id);ui.sheetData.pfoto='-';shProd(d.id)},
   async salvarProd(d){const r=rascunhoProd(d.id),err=t=>document.getElementById('pErr').textContent=t;
@@ -1422,7 +1424,7 @@ const A={
     const pf=ui.sheetData.pfoto,antiga=d.id&&(S.produtos.find(p=>p.id===d.id)||{}).foto;
     if(pf==='-'){o.foto=null;if(antiga)idb.del(antiga)}else if(pf){const k='p_'+uid();await idb.put(k,pf);o.foto=k;if(antiga)idb.del(antiga)}
     if(d.id)Object.assign(S.produtos.find(p=>p.id===d.id),o);else S.produtos.push({id:uid(),...o});
-    save();render();shAjustes();toast('Produto salvo ✓')},
+    save();render();if(ui.sheetData.de==='vender'){closeSheet();render()}else shAjustes();toast('Produto salvo ✓')},
   apagarProd(d){if(!d.ok)return ask('Remover este produto da tela de vendas?','Sim, remover',()=>A.apagarProd({...d,ok:1}));const fp=(S.produtos.find(p=>p.id===d.id)||{}).foto;if(fp)idb.del(fp);S.produtos=S.produtos.filter(p=>p.id!==d.id);delete ui.cart[d.id];save();render();shAjustes()},
   async backup(){
     const nome='gestao360-copia-'+new Date().toISOString().slice(0,10)+'.json';
