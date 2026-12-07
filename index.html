@@ -114,6 +114,7 @@ h2{font:800 18px/1.2 var(--f-ui);color:var(--ink);margin:26px 2px 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .tile{position:relative;background:var(--card);border-radius:14px;padding:14px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:122px;border:2px solid var(--line);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .tile .e{font-size:34px;line-height:1.1}
+.tile .pf{width:72px;height:72px;object-fit:cover;border-radius:12px;display:block;background:var(--soft)}
 .tile .n{font-size:15px;font-weight:700;text-align:center;line-height:1.15}
 .tile .p{font-size:16px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
 .tile.sel{border:3px solid var(--ink);padding:13px 7px 11px}
@@ -233,6 +234,7 @@ h2{font:800 18px/1.2 var(--f-ui);color:var(--ink);margin:26px 2px 10px}
 <div id="app"></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Janela"><div class="bk" data-a="closeSheet"></div><div class="pn" tabindex="-1"></div></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="camProd" accept="image/*" hidden>
 
 <script src="lib/qrcode.js"></script>
 <script>
@@ -296,7 +298,7 @@ const isAj=()=>S.modo==='ajudante';
 function sanear(d){
   const num=(x,def)=>{const n=Number(x);return x!==null&&x!==''&&Number.isFinite(n)?n:def},str=x=>x==null?'':String(x),arr=x=>Array.isArray(x)?x:[];
   const item=i=>({...i,pid:i.pid==null?null:str(i.pid),nome:str(i.nome),preco:num(i.preco,0),qtd:num(i.qtd,1),custo:i.custo==null?null:num(i.custo,null)});
-  d.produtos=arr(d.produtos).map(p=>({...p,id:str(p.id),nome:str(p.nome),emoji:str(p.emoji),preco:num(p.preco,0),custo:p.custo==null?null:num(p.custo,null),estoque:p.estoque==null?null:num(p.estoque,null),minimo:num(p.minimo,5),codigo:p.codigo?str(p.codigo):null}));
+  d.produtos=arr(d.produtos).map(p=>({...p,id:str(p.id),nome:str(p.nome),emoji:str(p.emoji),preco:num(p.preco,0),custo:p.custo==null?null:num(p.custo,null),estoque:p.estoque==null?null:num(p.estoque,null),minimo:num(p.minimo,5),codigo:p.codigo?str(p.codigo):null,foto:p.foto?str(p.foto):null}));
   d.categorias=arr(d.categorias).map(str);
   d.clientes=arr(d.clientes).map(c=>({...c,id:str(c.id),nome:str(c.nome),tel:str(c.tel).replace(/\D/g,''),cpf:str(c.cpf).replace(/\D/g,'')}));
   d.vendas=arr(d.vendas).map(v=>{const o={...v,ts:num(v.ts,0),total:num(v.total,0),itens:arr(v.itens).map(item)};if(v.venc!=null)o.venc=num(v.venc,null);return o});
@@ -322,7 +324,7 @@ const idb={db:null,
   async get(k){if(mem[k])return mem[k];try{const db=await this.open();return await new Promise(res=>{const r=db.transaction('fotos').objectStore('fotos').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)})}catch(e){return null}},
   async del(k){delete mem[k];try{const db=await this.open();db.transaction('fotos','readwrite').objectStore('fotos').delete(k)}catch(e){}}
 };
-function compress(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{const M=1000;let w=img.width,h=img.height;if(w>M||h>M){const r=Math.min(M/w,M/h);w=Math.round(w*r);h=Math.round(h*r)}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.6))};img.onerror=rej;img.src=url})}
+function compress(file,M=1000,q=0.6){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{let w=img.width,h=img.height;if(w>M||h>M){const r=Math.min(M/w,M/h);w=Math.round(w*r);h=Math.round(h*r)}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',q))};img.onerror=rej;img.src=url})}
 
 /* ---------- Utilidades ---------- */
 const brl=v=>(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -570,7 +572,7 @@ function vVender(){
   if(conta)return `<div class="ajbar" style="position:sticky;top:calc(env(safe-area-inset-top,0px) + 66px);z-index:4;display:flex;align-items:center;gap:8px;text-align:left"><span style="flex:1">Lançando na conta de <b>${esc(conta.nome)}</b></span><button class="clear" data-a="sairConta">Cancelar</button></div>
   <div class="grid">${S.produtos.map(p=>{const qq=ui.cart[p.id]||0;return `<div class="tile ${qq?'sel':''}" data-a="add" data-id="${p.id}" role="button" tabindex="0" aria-label="${esc(p.nome)}, ${brl(p.preco)}">
      ${qq?`<button class="q" data-a="qtd" data-id="${p.id}" aria-label="${qq} na conta. Digitar quantidade">${qq}</button><button class="minus" data-a="sub" data-id="${p.id}" aria-label="Tirar um">−</button>`:''}
-     <div class="e">${esc(p.emoji)}</div><div class="n">${esc(p.nome)}</div><div class="p">${brl(p.preco)}</div></div>`}).join('')}</div>
+     ${fotoTile(p)}<div class="n">${esc(p.nome)}</div><div class="p">${brl(p.preco)}</div></div>`}).join('')}</div>
   ${q?`<div class="cartbar"><button data-a="lancarNaConta"><div style="text-align:left"><small>${q} ite${q>1?'ns':'m'}</small>${brl(t)}</div><div>Lançar na conta →</div></button></div><div style="height:80px"></div>`:''}`;
   return st+`
   ${os?`<div class="ajbar" style="background:var(--brand-soft);color:var(--brand)">Cobrando: ${esc(os.ident)}</div>`:''}${orc?`<div class="ajbar" style="background:var(--brand-soft);color:var(--brand)">Orçamento aprovado: ${esc(orc.nome)}</div>`:''}
@@ -579,7 +581,7 @@ function vVender(){
   <div class="grid">
   ${S.produtos.map(p=>{const qq=ui.cart[p.id]||0,es=temEstoque(p),low=es&&p.estoque<=(p.minimo??5);return `<div class="tile ${qq?'sel':''}" ${es&&p.estoque<=0?'style="opacity:.6"':''} data-a="add" data-id="${p.id}" role="button" tabindex="0" aria-label="${esc(p.nome)}, ${brl(p.preco)}">
      ${qq?`<button class="q" data-a="qtd" data-id="${p.id}" aria-label="${qq} no carrinho. Digitar quantidade">${qq}</button><button class="minus" data-a="sub" data-id="${p.id}" aria-label="Tirar um">−</button>`:''}
-     <div class="e">${esc(p.emoji)}</div><div class="n">${esc(p.nome)}</div><div class="p">${brl(p.preco)}</div>${es?`<div class="stk ${low?'low':''}">${p.estoque<=0?'Acabou':'Tem '+p.estoque}</div>`:''}</div>`}).join('')}
+     ${fotoTile(p)}<div class="n">${esc(p.nome)}</div><div class="p">${brl(p.preco)}</div>${es?`<div class="stk ${low?'low':''}">${p.estoque<=0?'Acabou':'Tem '+p.estoque}</div>`:''}</div>`}).join('')}
     <div class="tile free ${ui.cart._livre?'sel':''}" data-a="livre" role="button" tabindex="0" aria-label="Outro valor">${ui.cart._livre?`<span class="q">${ic('check',20)}</span>`:''}<div class="e">${ic('mais',34)}</div><div class="n">Outro valor</div><div class="p">${ui.cart._livre?brl(ui.cart._livre):'digitar'}</div></div>
   </div>
   ${q?`<div class="cartbar">${m.orc&&!os&&!orc?`<div class="duo"><button class="orc" data-a="novoOrc">Orçamento</button><button data-a="cobrar" style="flex:1">${meio}</button></div>`:`<button data-a="cobrar">${meio}</button>`}</div><div style="height:80px"></div>`:''}`;
@@ -622,6 +624,7 @@ function shVerOS(id){
   ${o.status!=='entregue'&&!isAj()?`<button class="btn link" data-a="tirarOS" data-id="${o.id}" style="color:var(--out)">Tirar da fila</button>`:''}
   <button class="btn link" data-a="closeSheet">Fechar</button>`);
 }
+function fotoTile(p){return p.foto?`<img class="pf" data-foto="${esc(p.foto)}" alt="">`:`<div class="e">${esc(p.emoji)}</div>`}
 function cobrarItens(itens){ui.cart={};itens.forEach(i=>{if(i.pid&&S.produtos.find(p=>p.id===i.pid))ui.cart[i.pid]=(ui.cart[i.pid]||0)+i.qtd;else ui.cart._livre=Math.round(((ui.cart._livre||0)+i.preco*i.qtd)*100)/100})}
 
 /* ---------- Orçamentos ---------- */
@@ -1121,7 +1124,7 @@ function shAjustes(){
   <label class="field"><span>Cidade (vai no Pix)</span><input class="inp" id="aCidade" value="${esc(n.cidade||'')}" placeholder="Ex.: Santos"></label>
   <button class="btn pri" data-a="salvarAjustes">Salvar</button>
   <h2>Produtos e preços</h2>
-  <div class="list">${S.produtos.map(p=>`<button class="row" data-a="editProd" data-id="${p.id}"><div class="ic n">${esc(p.emoji)}</div><div class="t"><b>${esc(p.nome)}</b>${p.custo!=null||temEstoque(p)?`<small>${p.custo!=null?'custa '+brl(p.custo):''}${p.custo!=null&&temEstoque(p)?' · ':''}${temEstoque(p)?'tem '+p.estoque:''}</small>`:''}</div><div class="val">${brl(p.preco)}</div></button>`).join('')}</div>
+  <div class="list">${S.produtos.map(p=>`<button class="row" data-a="editProd" data-id="${p.id}"><div class="ic n">${p.foto?`<img data-foto="${esc(p.foto)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:esc(p.emoji)}</div><div class="t"><b>${esc(p.nome)}</b>${p.custo!=null||temEstoque(p)?`<small>${p.custo!=null?'custa '+brl(p.custo):''}${p.custo!=null&&temEstoque(p)?' · ':''}${temEstoque(p)?'tem '+p.estoque:''}</small>`:''}</div><div class="val">${brl(p.preco)}</div></button>`).join('')}</div>
   <button class="btn ghost" data-a="editProd">+ Novo produto</button>
   <label class="btn ghost" style="cursor:pointer">Carregar cardápio pronto<input type="file" id="cardapio" accept="application/json,.json" hidden></label>
   ${m.estoque?`<button class="btn ghost" data-a="estoque">Ver estoque</button>`:''}
@@ -1155,7 +1158,11 @@ function reAjustes(){const y=$pn.scrollTop;shAjustes();$pn.scrollTop=y}
 function shProd(id){
   const m=mods(),base=S.produtos.find(x=>x.id===id)||{emoji:'🛍️',nome:'',preco:0};
   const p={...base,...(ui.prodDraft&&ui.prodDraft.id===(id||'')?ui.prodDraft:{})};ui.prodDraft=null;
+  const d=ui.sheetData;if(d.pid!==(id||'')){d.pid=id||'';delete d.pfoto}
+  const foto=d.pfoto==='-'?null:d.pfoto||null,fotoSalva=d.pfoto?null:base.foto;
   openSheet(`<p class="sh-title">${id?'Editar produto':'Novo produto'}</p>
+  <div class="photo" data-a="prodFoto" data-id="${id||''}" style="padding:12px">${foto?`<img src="${foto}" alt="Foto do produto">`:fotoSalva?`<img data-foto="${esc(fotoSalva)}" alt="Foto do produto">`:`${ic('camera',36)}Foto do produto<span class="mini">(opcional) tirar ou escolher da galeria</span>`}${foto||fotoSalva?'<span class="mini">Toque para trocar</span>':''}</div>
+  ${foto||fotoSalva?`<button class="btn link" data-a="tirarFotoProd" data-id="${id||''}" style="color:var(--out);margin-top:2px">Tirar a foto (usar a figura)</button>`:''}
   <div class="flex"><label class="field" style="width:90px"><span>Ícone</span><input class="inp" id="pEmoji" value="${esc(p.emoji)}" maxlength="4" style="text-align:center;font-size:26px"></label>
   <label class="field sp"><span>Nome</span><input class="inp" id="pNome" value="${esc(p.nome)}" placeholder="Ex.: Espeto de carne"></label></div>
   <label class="field"><span>Preço de venda</span><input class="inp money" id="pPreco" inputmode="numeric" data-money value="${p.preco?brl(p.preco):''}" placeholder="R$ 0,00"></label>
@@ -1403,16 +1410,20 @@ const A={
   },
   letra(d){S.negocio.grande=!!d.v;save();render();shAjustes()},
   salvarAjustes(){lerAjustes();save();render();toast('Salvo ✓')},
-  editProd(d){shProd(d.id)},
-  salvarProd(d){const r=rascunhoProd(d.id),err=t=>document.getElementById('pErr').textContent=t;
+  editProd(d){ui.sheetData={};shProd(d.id)},
+  prodFoto(d){document.getElementById('camProd').click()},
+  tirarFotoProd(d){ui.prodDraft=rascunhoProd(d.id);ui.sheetData.pfoto='-';shProd(d.id)},
+  async salvarProd(d){const r=rascunhoProd(d.id),err=t=>document.getElementById('pErr').textContent=t;
     const nome=(r.nome||'').trim();if(!nome||!(r.preco>0))return err('Preencha nome e preço.');
     if(r.custo!=null&&r.custo>r.preco)return err('O custo está maior que o preço de venda. Confira os valores.');
     if(r.codigo){const dup=S.produtos.find(p=>p.codigo===r.codigo&&p.id!==d.id);if(dup)return err(`Esse código já é do produto ${dup.nome}.`)}
     const o={nome,preco:r.preco,emoji:(r.emoji||'').trim()||'🛍️',custo:r.custo??null};
     if('estoque' in r){o.estoque=r.estoque;o.minimo=r.minimo}if('codigo' in r)o.codigo=r.codigo||null;
+    const pf=ui.sheetData.pfoto,antiga=d.id&&(S.produtos.find(p=>p.id===d.id)||{}).foto;
+    if(pf==='-'){o.foto=null;if(antiga)idb.del(antiga)}else if(pf){const k='p_'+uid();await idb.put(k,pf);o.foto=k;if(antiga)idb.del(antiga)}
     if(d.id)Object.assign(S.produtos.find(p=>p.id===d.id),o);else S.produtos.push({id:uid(),...o});
     save();render();shAjustes();toast('Produto salvo ✓')},
-  apagarProd(d){if(!d.ok)return ask('Remover este produto da tela de vendas?','Sim, remover',()=>A.apagarProd({...d,ok:1}));S.produtos=S.produtos.filter(p=>p.id!==d.id);delete ui.cart[d.id];save();render();shAjustes()},
+  apagarProd(d){if(!d.ok)return ask('Remover este produto da tela de vendas?','Sim, remover',()=>A.apagarProd({...d,ok:1}));const fp=(S.produtos.find(p=>p.id===d.id)||{}).foto;if(fp)idb.del(fp);S.produtos=S.produtos.filter(p=>p.id!==d.id);delete ui.cart[d.id];save();render();shAjustes()},
   async backup(){
     const nome='gestao360-copia-'+new Date().toISOString().slice(0,10)+'.json';
     const texto=JSON.stringify(S);const marca=()=>{S.negocio.ultBackup=Date.now();save();render()};
@@ -1470,6 +1481,7 @@ document.addEventListener('change',async e=>{
     try{h.clear()}catch(x){}
   }catch(x){scanMsg('Não deu para ler a foto agora.')}
 });
+document.getElementById('camProd').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const id=ui.sheetData.pid||'';ui.prodDraft=rascunhoProd(id);try{ui.sheetData.pfoto=await compress(f,400,0.7);shProd(id)}catch(err){toast('Não consegui ler a foto.')}});
 document.getElementById('cam').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ui.sheetData.foto=await compress(f);shGasto();document.getElementById('gValor')?.focus()}catch(err){toast('Não consegui ler a foto.')}});
 function carregarCardapio(d){
   const num=(x,def)=>{const n=Number(x);return x!==null&&x!==''&&Number.isFinite(n)?n:def},str=x=>x==null?'':String(x),arr=x=>Array.isArray(x)?x:[];
