@@ -452,6 +452,7 @@ function voltar(){
     const ant=ui.pilha.pop();if(!ant)return closeSheet();
     ui.trocar=true;ui.sheetData=ant.dados||{};openSheet(ant.html);return}
   if(!S.negocio)return;
+  if(ui.contaCliente){ui.contaCliente=null;ui.cart={}}
   const tabs=isAj()?['vender','gastos','fechar']:['home','vender','gastos','fiado','numeros'];
   let h=ui.hist.pop();while(h&&!tabs.includes(h.tab))h=ui.hist.pop();
   if(h){ui.tab=h.tab;ui.vsub=h.vsub}else if(ui.tab==='vender'&&ui.vsub&&ui.vsub!=='vender')ui.vsub='vender';else{ui.tab=raizTab();ui.vsub='vender'}
@@ -565,6 +566,12 @@ function vVender(){
   const links=[m.barras?`<button class="chip" data-a="scan" data-v="venda">Ler código</button>`:'',m.estoque&&!isAj()?`<button class="chip" data-a="estoque">Estoque</button>`:''].join('');
   const os=ui.osCobrar&&S.os.find(o=>o.id===ui.osCobrar),orc=ui.orcCobrar&&S.orcamentos.find(o=>o.id===ui.orcCobrar);
   const meio=`<div style="text-align:left"><small>${q} ite${q>1?'ns':'m'}</small>${brl(t)}</div><div>Cobrar →</div>`;
+  const conta=ui.contaCliente&&cliente(ui.contaCliente);
+  if(conta)return `<div class="ajbar" style="position:sticky;top:calc(env(safe-area-inset-top,0px) + 66px);z-index:4;display:flex;align-items:center;gap:8px;text-align:left"><span style="flex:1">Lançando na conta de <b>${esc(conta.nome)}</b></span><button class="clear" data-a="sairConta">Cancelar</button></div>
+  <div class="grid">${S.produtos.map(p=>{const qq=ui.cart[p.id]||0;return `<div class="tile ${qq?'sel':''}" data-a="add" data-id="${p.id}" role="button" tabindex="0" aria-label="${esc(p.nome)}, ${brl(p.preco)}">
+     ${qq?`<button class="q" data-a="qtd" data-id="${p.id}" aria-label="${qq} na conta. Digitar quantidade">${qq}</button><button class="minus" data-a="sub" data-id="${p.id}" aria-label="Tirar um">−</button>`:''}
+     <div class="e">${esc(p.emoji)}</div><div class="n">${esc(p.nome)}</div><div class="p">${brl(p.preco)}</div></div>`}).join('')}</div>
+  ${q?`<div class="cartbar"><button data-a="lancarNaConta"><div style="text-align:left"><small>${q} ite${q>1?'ns':'m'}</small>${brl(t)}</div><div>Lançar na conta →</div></button></div><div style="height:80px"></div>`:''}`;
   return st+`
   ${os?`<div class="ajbar" style="background:var(--brand-soft);color:var(--brand)">Cobrando: ${esc(os.ident)}</div>`:''}${orc?`<div class="ajbar" style="background:var(--brand-soft);color:var(--brand)">Orçamento aprovado: ${esc(orc.nome)}</div>`:''}
   ${links?`<div class="chips" style="margin-bottom:6px">${links}</div>`:''}
@@ -971,14 +978,15 @@ function shVerGasto(id){
 /* ---------- Sheets: fiado / clientes ---------- */
 function shCliente(id){
   const c=cliente(id);if(!c)return;const s=saldoCliente(id);
-  const hist=[...S.vendas.filter(v=>v.clienteId===id).map(v=>({ts:v.ts,t:'Compra no fiado'+(v.venc?' · combinou '+fdata(v.venc):''),v:v.total,k:'d'})),...S.recebimentos.filter(r=>r.clienteId===id).map(r=>({ts:r.ts,t:'Pagou ('+(FORMAS[r.forma]?.n||'')+')',v:r.valor,k:'c'}))].sort((a,b)=>b.ts-a.ts);
+  const hist=[...S.vendas.filter(v=>v.clienteId===id).map(v=>({ts:v.ts,t:'Compra no fiado'+(v.venc?' · combinou '+fdata(v.venc):''),it:(v.itens||[]).map(i=>(i.qtd>1?i.qtd+'× ':'')+i.nome).join(', '),v:v.total,k:'d'})),...S.recebimentos.filter(r=>r.clienteId===id).map(r=>({ts:r.ts,t:'Pagou ('+(FORMAS[r.forma]?.n||'')+')',v:r.valor,k:'c'}))].sort((a,b)=>b.ts-a.ts);
   openSheet(`<p class="sh-title">${esc(c.nome)}</p><p class="sh-sub">${maskTel(c.tel)} · CPF ${maskCPF(c.cpf)}</p>
   <div class="kpi big"><div class="l">${s>0?'Está devendo':'Situação'}</div><div class="v" style="color:${s>0?'var(--warn)':'var(--in)'}">${s>0?brl(s):'Em dia'}</div>${s>0&&vencCliente(id)?`<div class="mini" style="margin-top:4px">${vencTxt(vencCliente(id))}</div>`:''}</div>
+  <button class="btn pri" data-a="lancarConta" data-id="${id}">+ Lançar o que consumiu</button>
   ${s>0?`<button class="btn green" data-a="shReceber" data-id="${id}">Recebi pagamento</button>
   ${S.negocio.pix?`<button class="btn ghost" data-a="pixCliente" data-id="${id}">Mostrar QR Code do Pix (${brl(s)})</button>`:''}
   <a class="btn ghost" style="text-decoration:none" href="${waLink(id)}" target="_blank" rel="noopener" data-a="whats" data-id="${id}">Cobrar no WhatsApp</a>`:''}
   <h2>Histórico</h2>
-  <div class="list">${hist.length?hist.map(h=>`<div class="row"><div class="ic ${h.k==='c'?'in':'fia'}">${ic(h.k==='c'?'check':'caderno',22)}</div><div class="t"><b>${h.t}</b><small>${fquando(h.ts)}</small></div><div class="val ${h.k==='c'?'pos':'fia'}">${brl(h.v)}<small>${h.k==='c'?'pagou':'ficou devendo'}</small></div></div>`).join(''):'<div class="empty">Sem movimentação.</div>'}</div>
+  <div class="list">${hist.length?hist.map(h=>`<div class="row"><div class="ic ${h.k==='c'?'in':'fia'}">${ic(h.k==='c'?'check':'caderno',22)}</div><div class="t"><b>${h.t}</b>${h.it?`<small style="display:block;color:var(--ink)">${esc(h.it)}</small>`:''}<small>${fquando(h.ts)}</small></div><div class="val ${h.k==='c'?'pos':'fia'}">${brl(h.v)}<small>${h.k==='c'?'pagou':'ficou devendo'}</small></div></div>`).join(''):'<div class="empty">Sem movimentação.</div>'}</div>
   <button class="btn link" data-a="editCliente" data-id="${id}">Editar dados do cliente</button>`);
 }
 function shReceber(id){
@@ -1204,7 +1212,7 @@ function gerarDemo(){
 
 /* ---------- Ações ---------- */
 const A={
-  tab(d){if(d.v!==ui.tab)marca();ui.tab=d.v;if(d.v==='fechar')ui.fech={};window.scrollTo(0,0);render()},
+  tab(d){if(d.v!==ui.tab)marca();if(ui.contaCliente){ui.contaCliente=null;ui.cart={}}ui.tab=d.v;if(d.v==='fechar')ui.fech={};window.scrollTo(0,0);render()},
   closeSheet,
   voltar(){voltar()},
   askYes(){const f=ui.pending;ui.pending=null;ui.trocar=true;try{if(f)f()}finally{ui.trocar=false}},
@@ -1247,6 +1255,9 @@ const A={
   novoCliente(){ui.sheetData={};openSheet(`<p class="sh-title">Novo cliente</p>${formCliente()}<button class="btn pri" data-a="salvarCliente">Salvar</button><button class="btn link" data-a="voltar">Cancelar</button>`)},
   editCliente(d){const c=cliente(d.id);ui.sheetData={editId:d.id};openSheet(`<p class="sh-title">Editar cliente</p>${formCliente(c)}<button class="btn pri" data-a="salvarCliente">Salvar</button><button class="btn link" data-a="verCliente" data-id="${d.id}">Voltar</button>`)},
   verCliente(d){shCliente(d.id)},
+  lancarConta(d){closeSheet();marca();ui.contaCliente=d.id;ui.cart={};ui.osCobrar=null;ui.orcCobrar=null;ui.tab='vender';ui.vsub='vender';window.scrollTo(0,0);render()},
+  sairConta(){ui.contaCliente=null;ui.cart={};voltar()},
+  lancarNaConta(){const id=ui.contaCliente;if(!id||!cartQtd())return;ui.contaCliente=null;const h=ui.hist[ui.hist.length-1];if(h&&h.tab==='fiado')ui.hist.pop();ui.tab='fiado';fecharVenda('fiado',id);shCliente(id)},
   shReceber(d){shReceber(d.id)},
   rForma(d,el){ui.sheetData.forma=d.v;el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el))},
   confReceber(){
