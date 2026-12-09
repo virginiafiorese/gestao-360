@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Gestão 360° · Painel</title>
+<link rel="icon" href="icon.svg">
+<style>
+@font-face{font-family:"Alfa Slab One";font-weight:400;font-display:swap;src:url("assets/fonts/alfa-slab-one-400-latin.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url("assets/fonts/barlow-500-latin.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-weight:700;font-display:swap;src:url("assets/fonts/barlow-700-latin.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-weight:800;font-display:swap;src:url("assets/fonts/barlow-800-latin.woff2") format("woff2")}
+:root{
+  --f-sign:"Alfa Slab One",Rockwell,Georgia,serif; --f-ui:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --bg:#f6f4f0; --card:#ffffff; --ink:#1c1712; --muted:#57514a; --line:#d9d3ca; --soft:#efebe4;
+  --let-bg:#1f4d3a; --let-fil:#d9b25c; --let-txt:#f8ecc9; --let-sh:#0f2a1f;
+  --in:#11703a; --in-soft:#dcf0e2; --out:#b91c1c; --out-soft:#fbe1de; --warn:#8a4706; --warn-soft:#fcebc0;
+  --brand:#1c1712; --brand-ink:#fff; --bar:#1f4d3a; --bar2:#d9b25c;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14110e; --card:#1f1b17; --ink:#f4eee5; --muted:#b5aba0; --line:#3a332c; --soft:#2a241e;
+  --in:#5fd08a; --in-soft:#173523; --out:#ff8a80; --out-soft:#3d1a17; --warn:#f2b84b; --warn-soft:#3a2c12;
+  --brand:#f4eee5; --brand-ink:#14110e; --bar:#5fb38f; --bar2:#d9b25c; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14110e; --card:#1f1b17; --ink:#f4eee5; --muted:#b5aba0; --line:#3a332c; --soft:#2a241e;
+  --in:#5fd08a; --in-soft:#173523; --out:#ff8a80; --out-soft:#3d1a17; --warn:#f2b84b; --warn-soft:#3a2c12; --brand:#f4eee5; --brand-ink:#14110e; --bar:#5fb38f; --bar2:#d9b25c; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 var(--f-ui)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+#app{max-width:1180px;margin:0 auto;padding:0 16px 48px}
+header{display:flex;align-items:center;gap:12px;padding:14px 0;flex-wrap:wrap}
+.placa{background:var(--let-bg);border:3px solid var(--let-sh);border-radius:10px;padding:6px 14px;box-shadow:inset 0 0 0 3px var(--let-bg),inset 0 0 0 5px var(--let-fil)}
+.placa h1{margin:0;font:400 20px/1.2 var(--f-sign);color:var(--let-txt);text-shadow:2px 2px 0 var(--let-sh)}
+.placa small{display:block;color:#d6e6dc;font-weight:700;font-size:13px}
+.sp{flex:1}
+nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
+.tab,.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.btn.green{background:var(--in);color:#fff;border-color:var(--in)}
+.btn.link{border:0;background:none;text-decoration:underline;padding:10px 6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px}
+.kpi .l{color:var(--muted);font-weight:700;font-size:14px}.kpi .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .s{color:var(--muted);font-size:13px;margin-top:2px}
+h2{font:800 19px/1.2 var(--f-ui);margin:26px 2px 10px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+td.n,th.n{text-align:right}
+tr.cli{cursor:pointer}tr.cli:hover td{background:var(--soft)}
+.tabwrap{overflow-x:auto;background:var(--card);border:2px solid var(--line);border-radius:14px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800}
+.p-ativo{background:var(--in-soft);color:var(--in)}.p-suspenso{background:var(--warn-soft);color:var(--warn)}.p-cancelado{background:var(--out-soft);color:var(--out)}
+.filtros{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.inp{min-height:44px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);width:100%}
+.filtros .inp{width:auto;flex:1;min-width:180px}
+label.f{display:block;margin-bottom:10px}label.f span{display:block;font-weight:700;font-size:14px;color:var(--muted);margin-bottom:4px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:160px;padding-top:10px}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.bars .b i{display:block;width:100%;max-width:46px;background:var(--bar);border-radius:6px 6px 0 0;min-height:2px}
+.bars .b i.g{background:var(--bar2)}
+.bars .b small{font-size:12px;color:var(--muted);margin-top:4px;white-space:nowrap}
+.bars .b em{font-style:normal;font-size:12px;font-weight:800;margin-bottom:2px;white-space:nowrap}
+.mods{display:flex;flex-wrap:wrap;gap:8px}
+.mods label{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px;background:var(--card)}
+.msg{padding:10px 12px;border-radius:12px;background:var(--warn-soft);color:var(--ink);margin:8px 0;font-weight:700}
+.ok{background:var(--in-soft)}
+.err{color:var(--out);font-weight:700;min-height:1.2em;margin:6px 0}
+.login{max-width:420px;margin:8vh auto 0}
+.muted{color:var(--muted)}
+.lista-mini{margin:0;padding:0;list-style:none}.lista-mini li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+@media (max-width:640px){.kpi .v{font-size:22px}th.hm,td.hm{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* Painel do criador do Gestão 360°: todos os clientes, cadastro, faturamento, mensalidades e módulos */
+const SB_URL='https://hclsrcnythcavtwuxicx.supabase.co',SB_KEY='sb_publishable_7p2UhZXBQ5lJBdaUcNDC-A_XZsLG2mn';
+const $app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fdata=d=>d?new Date(d).toLocaleDateString('pt-BR'):'—';
+const fdh=d=>d?new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const mesTxt=m=>{const d=new Date(m+'T12:00:00');return MESES[d.getMonth()]+'/'+String(d.getFullYear()).slice(2)};
+const mesAtual=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'};
+const NICHOS={churrasquinho:'Churrasquinho / Praia',lavajato:'Lava-jato',hamburgueria:'Hamburgueria',padaria:'Padaria',distribuidora:'Distribuidora',acai:'Açaí / Sorvete',barbearia:'Barbearia / Salão',lanchonete:'Lanchonete / Pastelaria',mercadinho:'Mercadinho',outro:'Outro negócio'};
+const MODULOS=[['estoque','Estoque'],['barras','Código de barras'],['fila','Fila de serviço'],['orc','Orçamentos'],['mesas','Mesas e comandas'],['financeiro','Módulo financeiro (futuro)'],['nota','Nota fiscal (futuro)'],['boleto','Boleto (futuro)']];
+const ST={ui:{aba:'painel',busca:'',status:'',nicho:''},empresas:[],cob:[],fat:[],me:null,det:null};
+let C=null;
+async function sb(){if(window.G360_SB)return window.G360_SB;if(C)return C;
+  await new Promise((res,rej)=>{const s=document.createElement('script');s.src='lib/supabase.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+  C=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'g360-admin'}});return C}
+
+/* ---------- entrar ---------- */
+function vLogin(msg){
+  $app.innerHTML=`<div class="login"><div class="placa" style="margin-bottom:18px"><h1>Gestão 360°</h1><small>Painel do criador</small></div>
+  ${msg?`<div class="msg">${esc(msg)}</div>`:''}
+  <label class="f"><span>E-mail</span><input class="inp" id="aEmail" type="email" autocomplete="email"></label>
+  <label class="f"><span>Senha</span><input class="inp" id="aSenha" type="password" autocomplete="current-password"></label>
+  <div class="err" id="aErr" role="alert"></div>
+  <button class="btn pri" style="width:100%" data-a="entrar">Entrar</button>
+  <button class="btn link" data-a="esqueci">Esqueci minha senha</button></div>`}
+async function entrar(){const email=document.getElementById('aEmail').value.trim().toLowerCase(),senha=document.getElementById('aSenha').value;
+  const err=t=>document.getElementById('aErr').textContent=t;if(!email||!senha)return err('Preencha e-mail e senha.');
+  const c=await sb();const {data,error}=await c.auth.signInWithPassword({email,password:senha});
+  if(error)return err(/invalid/i.test(error.message)?'E-mail ou senha errados.':error.message);await inicia(data.session.user)}
+async function esqueci(){const email=document.getElementById('aEmail').value.trim().toLowerCase();if(!email)return document.getElementById('aErr').textContent='Digite o seu e-mail acima.';
+  const c=await sb();await c.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname.replace(/admin\.html$/,'')});
+  vLogin('Se esse e-mail tiver conta, mandamos um link para criar uma senha nova. A senha nova vale também para este painel.')}
+async function inicia(user){ST.me=user;const c=await sb();
+  const {data}=await c.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(!data){await c.auth.signOut();return vLogin('Esta conta não é de administrador.')}
+  await carrega();render()}
+async function carrega(){const c=await sb();
+  const [e,cb,f]=await Promise.all([c.from('empresas').select('*').order('criado',{ascending:false}),c.from('cobrancas').select('*'),c.from('faturamento_mensal').select('*')]);
+  ST.empresas=e.data||[];ST.cob=cb.data||[];ST.fat=f.data||[]}
+
+/* ---------- telas ---------- */
+function render(){
+  const a=ST.ui.aba;
+  $app.innerHTML=`<header><div class="placa"><h1>Gestão 360°</h1><small>Painel do criador</small></div><span class="sp"></span>
+    <span class="muted">${esc(ST.me&&ST.me.email)}</span><button class="btn" data-a="atualizar">Atualizar</button><button class="btn link" data-a="sair">Sair</button></header>
+  <nav class="tabs">${[['painel','Visão geral'],['clientes','Clientes ('+ST.empresas.length+')'],['receita','Minha receita']].map(([k,l])=>`<button class="tab ${a===k&&!ST.det?'on':''}" data-a="aba" data-v="${k}">${l}</button>`).join('')}</nav>
+  ${ST.det?vDetalhe():a==='clientes'?vClientes():a==='receita'?vReceita():vPainel()}`}
+function barras(lista,fmt,classe){const mx=Math.max(1,...lista.map(x=>x.v));
+  return `<div class="bars">${lista.map(x=>`<div class="b"><em>${x.v?fmt(x.v):''}</em><i class="${classe||''}" style="height:${Math.round(x.v/mx*100)}%"></i><small>${esc(x.l)}</small></div>`).join('')}</div>`}
+function ultimosMeses(n){const out=[];const d=new Date();d.setDate(1);for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-01')}return out}
+function vPainel(){
+  const E=ST.empresas,agora=Date.now(),mes=mesAtual();
+  const ativos=E.filter(e=>e.status==='ativo'),usando=E.filter(e=>e.ultimo_acesso&&agora-new Date(e.ultimo_acesso)<7*864e5);
+  const novos=E.filter(e=>(e.criado||'').slice(0,7)===mes.slice(0,7));
+  const mrr=ativos.reduce((s,e)=>s+Number(e.mensalidade||0),0);
+  const recebMes=ST.cob.filter(c=>c.status==='paga'&&(c.pago_em||'').slice(0,7)===mes.slice(0,7)).reduce((s,c)=>s+Number(c.valor),0);
+  const vendasCli=E.reduce((s,e)=>s+Number(e.vendas_mes||0),0);
+  const ms=ultimosMeses(6);
+  const porNicho={};E.forEach(e=>{const k=NICHOS[e.nicho]||'Outro';porNicho[k]=(porNicho[k]||0)+1});
+  const porLugar={};E.forEach(e=>{const k=[e.cidade,e.uf].filter(Boolean).join(' / ')||'Sem cidade';porLugar[k]=(porLugar[k]||0)+1});
+  const top=(o)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>`<li><span>${esc(k)}</span><b>${v}</b></li>`).join('')||'<li class="muted">Nada ainda</li>';
+  const parados=E.filter(e=>e.status==='ativo'&&(!e.ultimo_acesso||agora-new Date(e.ultimo_acesso)>14*864e5));
+  return `<div class="kpis">
+   <div class="kpi"><div class="l">Clientes cadastrados</div><div class="v">${E.length}</div><div class="s">${ativos.length} ativos</div></div>
+   <div class="kpi"><div class="l">Usaram nos últimos 7 dias</div><div class="v">${usando.length}</div><div class="s">${E.length?Math.round(usando.length/E.length*100):0}% dos clientes</div></div>
+   <div class="kpi"><div class="l">Novos este mês</div><div class="v">${novos.length}</div></div>
+   <div class="kpi"><div class="l">Mensalidades por mês</div><div class="v">${brl(mrr)}</div><div class="s">soma dos clientes ativos</div></div>
+   <div class="kpi"><div class="l">Recebido este mês</div><div class="v" style="color:var(--in)">${brl(recebMes)}</div></div>
+   <div class="kpi"><div class="l">Vendas dos clientes no mês</div><div class="v">${brl(vendasCli)}</div><div class="s">movimento dentro do sistema</div></div></div>
+  <div class="grid2" style="margin-top:14px">
+   <div class="card"><b>Novos clientes por mês</b>${barras(ms.map(m=>({l:mesTxt(m),v:E.filter(e=>(e.criado||'').slice(0,7)===m.slice(0,7)).length})),v=>v)}</div>
+   <div class="card"><b>Mensalidades recebidas por mês</b>${barras(ms.map(m=>({l:mesTxt(m),v:ST.cob.filter(c=>c.status==='paga'&&(c.pago_em||'').slice(0,7)===m.slice(0,7)).reduce((s,c)=>s+Number(c.valor),0)})),v=>brl(v).replace(',00',''),'g')}</div>
+   <div class="card"><b>Por tipo de negócio</b><ul class="lista-mini">${top(porNicho)}</ul></div>
+   <div class="card"><b>Por cidade</b><ul class="lista-mini">${top(porLugar)}</ul></div>
+  </div>
+  <h2>Precisam de atenção</h2>
+  <div class="card">${parados.length?`<p class="muted" style="margin-top:0">Clientes ativos que não abrem o sistema há mais de 14 dias:</p><ul class="lista-mini">${parados.slice(0,10).map(e=>`<li><a href="#" data-a="abrir" data-id="${e.id}">${esc(e.nome||'(sem nome)')}</a><span class="muted">${e.ultimo_acesso?'último acesso '+fdata(e.ultimo_acesso):'nunca sincronizou'}</span></li>`).join('')}</ul>`:'<span class="muted">Ninguém parado. 👍</span>'}</div>`}
+function filtrados(){const b=ST.ui.busca.toLowerCase().trim(),d=b.replace(/\D/g,'');
+  return ST.empresas.filter(e=>(!ST.ui.status||e.status===ST.ui.status)&&(!ST.ui.nicho||e.nicho===ST.ui.nicho)&&(!b||(e.nome||'').toLowerCase().includes(b)||(e.cidade||'').toLowerCase().includes(b)||(d&&(e.cnpj||'').replace(/\D/g,'').includes(d))||(d&&(e.telefone||'').replace(/\D/g,'').includes(d))))}
+function vClientes(){const L=filtrados();
+  return `<div class="filtros"><input class="inp" id="busca" placeholder="Buscar por nome, cidade, CNPJ ou telefone" value="${esc(ST.ui.busca)}">
+   <select class="inp" id="fStatus"><option value="">Todos os status</option>${['ativo','suspenso','cancelado'].map(s=>`<option ${ST.ui.status===s?'selected':''}>${s}</option>`).join('')}</select>
+   <select class="inp" id="fNicho"><option value="">Todos os tipos</option>${Object.entries(NICHOS).map(([k,v])=>`<option value="${k}" ${ST.ui.nicho===k?'selected':''}>${v}</option>`).join('')}</select>
+   <button class="btn" data-a="csv">Baixar planilha (CSV)</button></div>
+  <div class="tabwrap"><table><thead><tr><th>Negócio</th><th class="hm">Tipo</th><th class="hm">Cidade</th><th>Plano</th><th class="n">Mensalidade</th><th>Status</th><th class="hm">Último acesso</th><th class="n hm">Vendas no mês</th></tr></thead>
+  <tbody>${L.map(e=>`<tr class="cli" data-a="abrir" data-id="${e.id}"><td><b>${esc(e.nome||'(sem nome)')}</b><br><small class="muted">desde ${fdata(e.criado)}</small></td><td class="hm">${esc(NICHOS[e.nicho]||e.nicho||'')}</td><td class="hm">${esc([e.cidade,e.uf].filter(Boolean).join('/'))}</td><td>${esc(e.plano)}</td><td class="n">${brl(e.mensalidade)}</td><td><span class="pill p-${e.status}">${e.status}</span></td><td class="hm">${fdh(e.ultimo_acesso)}</td><td class="n hm">${brl(e.vendas_mes)}</td></tr>`).join('')||`<tr><td colspan="8" class="muted">Nenhum cliente encontrado.</td></tr>`}</tbody></table></div>`}
+function vReceita(){const ms=ultimosMeses(12);const paga=ST.cob.filter(c=>c.status==='paga'),aberta=ST.cob.filter(c=>c.status==='aberta');
+  const nome=id=>(ST.empresas.find(e=>e.id===id)||{}).nome||'—';
+  const totAno=paga.filter(c=>(c.pago_em||'').slice(0,4)===String(new Date().getFullYear())).reduce((s,c)=>s+Number(c.valor),0);
+  return `<div class="kpis"><div class="kpi"><div class="l">Recebido no ano</div><div class="v" style="color:var(--in)">${brl(totAno)}</div></div>
+   <div class="kpi"><div class="l">A receber (em aberto)</div><div class="v" style="color:var(--warn)">${brl(aberta.reduce((s,c)=>s+Number(c.valor),0))}</div><div class="s">${aberta.length} cobrança(s)</div></div>
+   <div class="kpi"><div class="l">Mensalidades por mês</div><div class="v">${brl(ST.empresas.filter(e=>e.status==='ativo').reduce((s,e)=>s+Number(e.mensalidade||0),0))}</div></div></div>
+  <div class="card" style="margin-top:14px"><b>Recebido por mês</b>${barras(ms.map(m=>({l:mesTxt(m),v:paga.filter(c=>(c.pago_em||'').slice(0,7)===m.slice(0,7)).reduce((s,c)=>s+Number(c.valor),0)})),v=>brl(v).replace(',00',''),'g')}</div>
+  <div class="filtros" style="margin-top:14px"><button class="btn pri" data-a="gerarMes">Gerar cobranças de ${mesTxt(mesAtual())} para clientes ativos com mensalidade</button></div>
+  <div class="tabwrap"><table><thead><tr><th>Cliente</th><th>Mês</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+  ${[...ST.cob].sort((a,b)=>(b.mes||'').localeCompare(a.mes||'')).map(c=>`<tr><td><a href="#" data-a="abrir" data-id="${c.empresa_id}">${esc(nome(c.empresa_id))}</a></td><td>${mesTxt(c.mes)}</td><td class="n">${brl(c.valor)}</td><td>${c.status==='paga'?'<span class="pill p-ativo">paga '+fdata(c.pago_em)+'</span>':c.status==='aberta'?'<span class="pill p-suspenso">em aberto</span>':'<span class="pill p-cancelado">cancelada</span>'}</td><td>${c.status==='aberta'?`<button class="btn green" data-a="pagou" data-id="${c.id}">Recebi</button>`:''}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Nenhuma cobrança ainda.</td></tr>'}</tbody></table></div>`}
+function vDetalhe(){const d=ST.det,e=d.emp;const md=e.modulos||{};const est=d.estado||{};
+  const fat=ST.fat.filter(f=>f.empresa_id===e.id).sort((a,b)=>a.mes.localeCompare(b.mes)).slice(-12);
+  const ult=(est.vendas||[]).slice(-10).reverse();
+  return `<button class="btn" data-a="fecharDet">‹ Voltar para a lista</button>
+  <h2 style="margin-top:14px">${esc(e.nome||'(sem nome)')} <span class="pill p-${e.status}">${e.status}</span></h2>
+  <p class="muted" style="margin:-4px 2px 12px">Cliente desde ${fdata(e.criado)} · último acesso ${fdh(e.ultimo_acesso)}</p>
+  <div class="kpis"><div class="kpi"><div class="l">Vendas no mês</div><div class="v">${brl(e.vendas_mes)}</div><div class="s">${e.qtd_vendas_mes} vendas</div></div>
+   <div class="kpi"><div class="l">Gastos no mês</div><div class="v">${brl(e.gastos_mes)}</div></div>
+   <div class="kpi"><div class="l">Fiado em aberto</div><div class="v">${brl(e.fiado_aberto)}</div></div>
+   <div class="kpi"><div class="l">Produtos · clientes</div><div class="v">${e.qtd_produtos} · ${e.qtd_clientes}</div></div></div>
+  <div class="grid2" style="margin-top:14px">
+  <div class="card"><b>Cadastro</b><p class="muted" style="margin:4px 0 10px">Altere a pedido do cliente. Tudo fica registrado.</p>
+   <div class="form">
+    <label class="f"><span>Nome do negócio</span><input class="inp" id="dNome" value="${esc(e.nome)}"></label>
+    <label class="f"><span>Tipo</span><select class="inp" id="dNicho">${Object.entries(NICHOS).map(([k,v])=>`<option value="${k}" ${e.nicho===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label class="f"><span>CNPJ / CPF</span><input class="inp" id="dCnpj" value="${esc(e.cnpj||'')}"></label>
+    <label class="f"><span>Telefone / WhatsApp</span><input class="inp" id="dTel" value="${esc(e.telefone||'')}"></label>
+    <label class="f"><span>Cidade</span><input class="inp" id="dCidade" value="${esc(e.cidade||'')}"></label>
+    <label class="f"><span>UF</span><input class="inp" id="dUf" maxlength="2" value="${esc(e.uf||'')}" style="text-transform:uppercase"></label>
+    <label class="f"><span>Plano</span><input class="inp" id="dPlano" value="${esc(e.plano)}"></label>
+    <label class="f"><span>Mensalidade (R$)</span><input class="inp" id="dMens" inputmode="decimal" value="${String(Number(e.mensalidade||0).toFixed(2)).replace('.',',')}"></label>
+    <label class="f"><span>Status</span><select class="inp" id="dStatus">${['ativo','suspenso','cancelado'].map(s=>`<option ${e.status===s?'selected':''}>${s}</option>`).join('')}</select></label>
+   </div>
+   <label class="f"><span>Observações (só você vê)</span><textarea class="inp" id="dObs" rows="3">${esc(e.obs||'')}</textarea></label>
+   <b>Módulos liberados</b><p class="muted" style="margin:4px 0 8px">Ligado aqui = ligado no app do cliente na próxima vez que ele abrir com internet.</p>
+   <div class="mods">${MODULOS.map(([k,l])=>`<label><input type="checkbox" class="dMod" value="${k}" ${md[k]?'checked':''}> ${l}</label>`).join('')}</div>
+   <div class="err" id="dErr"></div><button class="btn pri" data-a="salvarDet">Salvar alterações</button></div>
+  <div class="card"><b>Faturamento do cliente por mês</b>${fat.length?barras(fat.map(f=>({l:mesTxt(f.mes),v:Number(f.vendas)})),v=>brl(v).replace(',00','')):'<p class="muted">Ainda sem vendas sincronizadas.</p>'}
+   <b style="display:block;margin-top:14px">Últimas vendas</b><ul class="lista-mini">${ult.map(v=>`<li><span>${fdh(v.ts)} · ${esc(v.forma||'')}${v.mesa?' · '+esc(v.mesa):''}</span><b>${brl(v.total)}</b></li>`).join('')||'<li class="muted">Nenhuma venda.</li>'}</ul></div>
+  <div class="card"><b>Mensalidades</b><ul class="lista-mini">${ST.cob.filter(c=>c.empresa_id===e.id).sort((a,b)=>(b.mes||'').localeCompare(a.mes||'')).map(c=>`<li><span>${mesTxt(c.mes)} · ${c.status}${c.pago_em?' em '+fdata(c.pago_em):''}</span><b>${brl(c.valor)}</b>${c.status==='aberta'?`<button class="btn green" data-a="pagou" data-id="${c.id}">Recebi</button>`:''}</li>`).join('')||'<li class="muted">Nenhuma cobrança.</li>'}</ul>
+   <div class="form" style="margin-top:10px"><label class="f"><span>Mês</span><input class="inp" id="cMes" type="month" value="${mesAtual().slice(0,7)}"></label><label class="f"><span>Valor (R$)</span><input class="inp" id="cValor" inputmode="decimal" value="${String(Number(e.mensalidade||0).toFixed(2)).replace('.',',')}"></label></div>
+   <button class="btn" data-a="novaCob" data-v="aberta">Lançar cobrança</button> <button class="btn green" data-a="novaCob" data-v="paga">Lançar já paga</button></div>
+  <div class="card"><b>Histórico de alterações</b><ul class="lista-mini">${(d.aud||[]).map(a=>`<li><span>${fdh(a.ts)} · ${esc(a.acao)}</span><small class="muted">${esc(Object.keys(a.detalhe||{}).join(', '))}</small></li>`).join('')||'<li class="muted">Nenhuma alteração.</li>'}</ul></div>
+  </div>`}
+
+/* ---------- ações ---------- */
+const num=v=>Number(String(v||'0').replace(/\./g,'').replace(',','.'))||0;
+async function abrir(id){const c=await sb();const emp=ST.empresas.find(e=>e.id===id);if(!emp)return;
+  ST.det={emp};render();
+  const [dd,au]=await Promise.all([c.from('dados').select('estado,versao').eq('empresa_id',id).maybeSingle(),c.from('auditoria').select('*').eq('empresa_id',id).order('ts',{ascending:false})]);
+  if(ST.det&&ST.det.emp.id===id){ST.det.estado=dd.data&&dd.data.estado;ST.det.aud=(au.data||[]).slice(0,20);render()}}
+const A={
+  entrar,esqueci,
+  async sair(){const c=await sb();await c.auth.signOut();ST.me=null;vLogin()},
+  async atualizar(){await carrega();if(ST.det){const id=ST.det.emp.id;ST.det=null;await abrir(id)}else render()},
+  aba(d){ST.ui.aba=d.v;ST.det=null;render()},
+  abrir(d){abrir(d.id)},
+  fecharDet(){ST.det=null;ST.ui.aba='clientes';render()},
+  async salvarDet(){const e=ST.det.emp,g=id=>document.getElementById(id).value;
+    const modulos={};document.querySelectorAll('.dMod').forEach(x=>{modulos[x.value]=x.checked});
+    const p={nome:g('dNome').trim(),nicho:g('dNicho'),cnpj:g('dCnpj').trim(),telefone:g('dTel').trim(),cidade:g('dCidade').trim(),uf:g('dUf').trim().toUpperCase(),plano:g('dPlano').trim()||'piloto',mensalidade:num(g('dMens')),status:g('dStatus'),obs:g('dObs'),modulos};
+    const c=await sb();const {error}=await c.rpc('admin_atualizar_empresa',{p_id:e.id,p});
+    if(error)return document.getElementById('dErr').textContent='Não salvou: '+error.message;
+    await carrega();ST.det=null;await abrir(e.id);aviso('Alterações salvas ✓')},
+  async novaCob(d){const e=ST.det.emp,mes=document.getElementById('cMes').value+'-01',valor=num(document.getElementById('cValor').value);if(!valor)return aviso('Digite o valor.');
+    const c=await sb();const row={empresa_id:e.id,mes,valor,status:d.v};if(d.v==='paga')row.pago_em=new Date().toISOString();
+    const {error}=await c.from('cobrancas').insert(row);if(error)return aviso('Não salvou: '+error.message);await carrega();render();aviso('Cobrança lançada ✓')},
+  async pagou(d){const c=await sb();const {error}=await c.from('cobrancas').update({status:'paga',pago_em:new Date().toISOString()}).eq('id',d.id);if(error)return aviso('Não salvou: '+error.message);await carrega();render();aviso('Pagamento registrado ✓')},
+  async gerarMes(){const mes=mesAtual();const ja=new Set(ST.cob.filter(c=>c.mes===mes).map(c=>c.empresa_id));
+    const novas=ST.empresas.filter(e=>e.status==='ativo'&&Number(e.mensalidade)>0&&!ja.has(e.id)).map(e=>({empresa_id:e.id,mes,valor:Number(e.mensalidade),status:'aberta'}));
+    if(!novas.length)return aviso('Nada para gerar: todos já têm cobrança deste mês (ou estão sem mensalidade).');
+    const c=await sb();const {error}=await c.from('cobrancas').insert(novas);if(error)return aviso('Não salvou: '+error.message);await carrega();render();aviso(novas.length+' cobrança(s) gerada(s) ✓')},
+  csv(){const L=filtrados();const col=['nome','nicho','cnpj','telefone','cidade','uf','plano','mensalidade','status','criado','ultimo_acesso','vendas_mes','qtd_vendas_mes','qtd_produtos','qtd_clientes'];
+    const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const txt='﻿'+col.join(';')+'\n'+L.map(e=>col.map(k=>q(e[k])).join(';')).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));a.download='clientes-gestao360-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()}
+};
+function aviso(t){let m=document.getElementById('aviso');if(!m){m=document.createElement('div');m.id='aviso';m.className='msg ok';m.setAttribute('role','status');m.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9;max-width:90vw';document.body.appendChild(m)}m.textContent=t;clearTimeout(m._t);m._t=setTimeout(()=>m.remove(),3500)}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;e.preventDefault();const f=A[el.dataset.a];if(f)f(el.dataset,el)});
+document.addEventListener('input',e=>{if(e.target.id==='busca'){ST.ui.busca=e.target.value;const pos=e.target.selectionStart;render();const b=document.getElementById('busca');b.focus();b.setSelectionRange(pos,pos)}});
+document.addEventListener('change',e=>{if(e.target.id==='fStatus'){ST.ui.status=e.target.value;render()}if(e.target.id==='fNicho'){ST.ui.nicho=e.target.value;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='aSenha'||e.target.id==='aEmail'))entrar()});
+(async()=>{try{const c=await sb();const {data}=await c.auth.getSession();if(data&&data.session)await inicia(data.session.user);else vLogin()}catch(e){vLogin('Sem conexão com o servidor. Verifique a internet.')}})();
+</script>
+</body>
+</html>
