@@ -72,6 +72,7 @@ label.f{display:block;margin-bottom:10px}label.f span{display:block;font-weight:
 .ok{background:var(--in-soft)}
 .err{color:var(--out);font-weight:700;min-height:1.2em;margin:6px 0}
 .login{max-width:420px;margin:8vh auto 0}
+.senha{position:relative;display:block}.senha .inp{padding-right:116px}.versenha{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--soft);font-weight:800}
 .muted{color:var(--muted)}
 .lista-mini{margin:0;padding:0;list-style:none}.lista-mini li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 @media (max-width:640px){.kpi .v{font-size:22px}th.hm,td.hm{display:none}}
@@ -103,7 +104,7 @@ function vLogin(msg){
   $app.innerHTML=`<div class="login"><div class="placa" style="margin-bottom:18px"><h1>Gestão 360°</h1><small>Painel do criador</small></div>
   ${msg?`<div class="msg">${esc(msg)}</div>`:''}
   <label class="f"><span>E-mail</span><input class="inp" id="aEmail" type="email" autocomplete="email"></label>
-  <label class="f"><span>Senha</span><input class="inp" id="aSenha" type="password" autocomplete="current-password"></label>
+  <label class="f"><span>Senha</span><span class="senha"><input class="inp" id="aSenha" type="password" autocomplete="current-password"><button type="button" class="versenha" data-a="verSenha" aria-pressed="false" aria-label="Mostrar a senha digitada">Mostrar</button></span></label>
   <div class="err" id="aErr" role="alert"></div>
   <button class="btn pri" style="width:100%" data-a="entrar">Entrar</button>
   <button class="btn link" data-a="esqueci">Esqueci minha senha</button></div>`}
@@ -221,6 +222,7 @@ async function abrir(id){const c=await sb();const emp=ST.empresas.find(e=>e.id==
   if(ST.det&&ST.det.emp.id===id){ST.det.estado=dd.data&&dd.data.estado;ST.det.aud=(au.data||[]).slice(0,20);render()}}
 const A={
   entrar,esqueci,
+  verSenha(d,el){const i=el.parentNode.querySelector('input');const ver=i.type==='password';i.type=ver?'text':'password';el.textContent=ver?'Esconder':'Mostrar';el.setAttribute('aria-pressed',String(ver))},
   async sair(){const c=await sb();await c.auth.signOut();ST.me=null;vLogin()},
   async atualizar(){await carrega();if(ST.det){const id=ST.det.emp.id;ST.det=null;await abrir(id)}else render()},
   aba(d){ST.ui.aba=d.v;ST.det=null;render()},
