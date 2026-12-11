@@ -325,7 +325,92 @@ function sanear(d){
 }
 const cancelHoje=()=>S.cancelamentos.filter(c=>inP(c.ts,period('hoje')));
 const ajNome=()=>(S.negocio&&S.negocio.ajudante&&S.negocio.ajudante.nome)||'Ajudante';
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Memória do aparelho cheia — faça um backup.')}}
+function guardaLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Memória do aparelho cheia — faça um backup.')}}
+function save(){S._ver=Date.now();guardaLocal();agendaSync()}
+
+/* ---------- Conta (e-mail e senha) e cópia na nuvem ---------- */
+const SB_URL='https://hclsrcnythcavtwuxicx.supabase.co',SB_KEY='sb_publishable_7p2UhZXBQ5lJBdaUcNDC-A_XZsLG2mn',LIB_SB='lib/supabase.js';
+const NUVEM=!window.G360_SEM_NUVEM&&(!!window.G360_SB||location.protocol!=='file:');
+const CONTA_KEY='g360_conta';
+let _sb=null,syncT=null,syncAndando=false;
+function conta(){try{return JSON.parse(localStorage.getItem(CONTA_KEY))}catch(e){return null}}
+function setConta(c){try{c?localStorage.setItem(CONTA_KEY,JSON.stringify(c)):localStorage.removeItem(CONTA_KEY)}catch(e){}}
+const precisaLogin=()=>NUVEM&&!conta();
+const baseURL=()=>location.origin+location.pathname;
+async function sb(){
+  if(window.G360_SB)return window.G360_SB;if(_sb)return _sb;
+  await loadLib(LIB_SB);
+  _sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'g360-auth'}});
+  _sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){ui.lg={modo:'novaSenha'};render()}});
+  return _sb}
+function agendaSync(){if(!NUVEM||!conta())return;clearTimeout(syncT);syncT=setTimeout(sincronizar,3000)}
+function resumoMeses(){
+  const m={},chave=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'},limite=Date.now()-400*DAY;
+  S.vendas.forEach(v=>{if(v.ts<limite)return;const k=chave(v.ts);m[k]=m[k]||{vendas:0,gastos:0,qtd:0};m[k].vendas+=v.total;m[k].qtd++});
+  S.gastos.forEach(g=>{if(g.status==='aberto'||g.ts<limite||g.ts>Date.now())return;const k=chave(g.ts);m[k]=m[k]||{vendas:0,gastos:0,qtd:0};m[k].gastos+=g.valor});
+  return Object.entries(m).map(([mes,x])=>({mes,vendas:Math.round(x.vendas*100)/100,gastos:Math.round(x.gastos*100)/100,qtd:x.qtd}))}
+// o que o criador do sistema mudou no painel (a pedido do cliente) vale no app
+const MODS_KEYS=['estoque','barras','fila','orc','mesas'];
+function aplicaEmpresa(e){if(!e||!S.negocio)return;const n=S.negocio;
+  n.conta={plano:e.plano||'piloto',status:e.status||'ativo',modulos:e.modulos||{}};
+  const md=e.modulos||{};n.mods=n.mods||{};MODS_KEYS.forEach(k=>{if(typeof md[k]==='boolean')n.mods[k]=md[k]});
+  if(e.atualizado&&n.contaAtualizado!==e.atualizado){if(n.contaAtualizado){if(e.nome)n.nome=e.nome;if(e.cnpj!=null)n.cnpj=e.cnpj||'';if(e.cidade!=null)n.cidade=e.cidade||''}n.contaAtualizado=e.atualizado}}
+async function sincronizar(){
+  const cta=conta();if(!cta||!cta.empresaId||!S.negocio||syncAndando||navigator.onLine===false)return;
+  syncAndando=true;
+  try{const c=await sb();const ver=S._ver||Date.now();
+    const e0=await c.from('empresas').select('plano,status,modulos,atualizado,nome,cnpj,cidade').eq('id',cta.empresaId).maybeSingle();if(e0&&e0.data){aplicaEmpresa(e0.data);guardaLocal()}
+    const r=await c.from('dados').upsert({empresa_id:cta.empresaId,estado:S,versao:ver,atualizado:new Date().toISOString()},{onConflict:'empresa_id'});if(r&&r.error)throw r.error;
+    const F=fin(period('mes'));
+    await c.from('empresas').update({nome:S.negocio.nome,nicho:S.negocio.nicho,cnpj:S.negocio.cnpj||null,cidade:S.negocio.cidade||null,ultimo_acesso:new Date().toISOString(),
+      vendas_mes:F.vendeu,gastos_mes:F.gastou,qtd_vendas_mes:F.vs.length,fiado_aberto:soma(S.clientes,x=>Math.max(0,saldoCliente(x.id))),qtd_produtos:S.produtos.length,qtd_clientes:S.clientes.length}).eq('id',cta.empresaId);
+    const meses=resumoMeses().map(x=>({empresa_id:cta.empresaId,...x}));if(meses.length)await c.from('faturamento_mensal').upsert(meses,{onConflict:'empresa_id,mes'});
+    S._sync=ver;guardaLocal();
+  }catch(e){}finally{syncAndando=false}}
+async function puxarDaNuvem(empresaId){
+  const c=await sb();const r=await c.from('dados').select('estado,versao').eq('empresa_id',empresaId).maybeSingle();const dd=r&&r.data;
+  if(dd&&dd.estado&&dd.estado.negocio&&(!S.negocio||(dd.versao||0)>(S._ver||0))){S=sanear(dd.estado);S._ver=dd.versao;S._sync=dd.versao;S.modo='dono';guardaLocal();return true}
+  return false}
+async function criaEmpresa(){
+  const cta=conta();if(!cta||cta.empresaId||!S.negocio)return;
+  const c=await sb();const r=await c.from('empresas').insert({dono:cta.uid,nome:S.negocio.nome,nicho:S.negocio.nicho,cnpj:S.negocio.cnpj||null,cidade:S.negocio.cidade||null}).select().single();
+  if(r&&r.data){cta.empresaId=r.data.id;setConta(cta);aplicaEmpresa(r.data);await sincronizar()}}
+async function posLogin(user){
+  const c=await sb();const r=await c.from('empresas').select('*').eq('dono',user.id).maybeSingle();const emp=r&&r.data;
+  setConta({uid:user.id,email:user.email,empresaId:emp?emp.id:null});
+  if(emp){await puxarDaNuvem(emp.id);aplicaEmpresa(emp)}
+  ui.lg=null;ui.tab='home';ui.hist=[];
+  if(S.negocio&&!emp)await criaEmpresa();else if(S.negocio)sincronizar();
+  render()}
+function traduzErro(e){const m=(e&&e.message)||'';
+  if(/invalid login/i.test(m))return 'E-mail ou senha errados.';
+  if(/already registered|already been registered/i.test(m))return 'Esse e-mail já tem conta. Toque em "Já tenho conta".';
+  if(/not confirmed/i.test(m))return 'Confirme o seu e-mail: toque no link que mandamos.';
+  if(/rate limit|too many|security purposes/i.test(m))return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+  if(/fetch|network|failed/i.test(m)||navigator.onLine===false)return 'Sem internet. Conecte e tente de novo.';
+  return 'Não deu certo: '+m}
+function lgCampos(comSenha){
+  const err=t=>{const x=document.getElementById('lgErr');if(x)x.textContent=t;return null};
+  const email=((document.getElementById('lgEmail')||{}).value||'').trim().toLowerCase(),senha=(document.getElementById('lgSenha')||{}).value||'';
+  if(email!==undefined&&document.getElementById('lgEmail')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return err('Digite um e-mail válido.');
+  if(comSenha&&senha.length<6)return err('A senha precisa ter pelo menos 6 letras ou números.');
+  ui.lg=ui.lg||{};ui.lg.email=email;return {email,senha,err}}
+function vLogin(){
+  const L=ui.lg=ui.lg||{modo:'entrar'},m=L.modo,antigo=!!S.negocio;
+  const corpo=m==='novaSenha'?`<h2>Crie uma senha nova</h2><label class="field"><span>Senha nova (pelo menos 6 letras ou números)</span><input class="inp" id="lgSenha" type="password" autocomplete="new-password"></label><div class="errtxt" id="lgErr" role="alert"></div><button class="btn pri" data-a="lgNovaSenha">Salvar senha nova</button>`
+   :m==='enviado'?`<h2>Olhe o seu e-mail</h2><p>Mandamos um link para <b>${esc(L.email||'o seu e-mail')}</b>. Abra o e-mail e toque no link para criar uma senha nova. Se não achar, olhe no lixo eletrônico (spam).</p><button class="btn ghost" data-a="lgModo" data-v="entrar">Voltar para entrar</button>`
+   :m==='confirmar'?`<h2>Confirme o seu e-mail</h2><p>Mandamos um link para <b>${esc(L.email||'o seu e-mail')}</b>. Toque no link do e-mail e depois volte aqui para entrar.</p><button class="btn pri" data-a="lgModo" data-v="entrar">Já confirmei, quero entrar</button>`
+   :`<div class="seg two"><button class="${m==='entrar'||m==='esqueci'?'on':''}" data-a="lgModo" data-v="entrar">Já tenho conta</button><button class="${m==='criar'?'on':''}" data-a="lgModo" data-v="criar">Criar conta</button></div>
+  <label class="field"><span>E-mail</span><input class="inp" id="lgEmail" type="email" inputmode="email" autocomplete="email" value="${esc(L.email||'')}" placeholder="seuemail@exemplo.com"></label>
+  ${m!=='esqueci'?`<label class="field"><span>Senha${m==='criar'?' (pelo menos 6 letras ou números)':''}</span><input class="inp" id="lgSenha" type="password" autocomplete="${m==='criar'?'new-password':'current-password'}"></label>`:''}
+  <div class="errtxt" id="lgErr" role="alert"></div>
+  ${m==='entrar'?`<button class="btn pri" data-a="lgEntrar">Entrar</button><button class="btn link" data-a="lgModo" data-v="esqueci">Esqueci minha senha</button>`
+   :m==='criar'?`<button class="btn pri" data-a="lgCriar">Criar minha conta</button><p class="mini" style="margin:6px 2px 0">Use um e-mail que você abre: é por ele que você recupera a senha.</p>`
+   :`<p class="mini" style="margin:6px 2px 0">Digite o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p><button class="btn pri" data-a="lgEsqueci">Mandar o link</button><button class="btn link" data-a="lgModo" data-v="entrar">Voltar</button>`}`;
+  return `<div class="ob"><div class="hero"><div class="letreiro"><h1>Gestão 360°</h1><small>O controle do seu negócio, simples assim.</small></div></div>
+  ${antigo&&m!=='novaSenha'?`<div class="ajbar" style="text-align:left">Agora o Gestão 360° guarda uma cópia dos seus dados na nuvem. Crie sua conta com e-mail e senha: suas vendas, clientes e produtos continuam no celular.</div>`:''}
+  ${corpo}
+  ${navigator.onLine===false?'<p class="mini">Sem internet agora. Para entrar, precisa de internet.</p>':''}</div>`}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- Fotos (IndexedDB, com fallback em memória) ---------- */
@@ -476,6 +561,7 @@ try{history.replaceState({g360:0},'');history.pushState({g360:1},'')}catch(e){}
 addEventListener('popstate',()=>{if(podeVoltar()){voltar();try{history.pushState({g360:1},'')}catch(e){}}else{try{history.back()}catch(e){}}});
 function render(){
   try{document.body.style.zoom=(S.negocio?S.negocio.grande:ui.sheetData.grande)?'1.18':''}catch(e){}
+  if(precisaLogin()||(ui.lg&&ui.lg.modo==='novaSenha')){$app.innerHTML=vLogin();return}
   if(!S.negocio){$app.innerHTML=vOnboarding();return}
   const n=NICHOS[S.negocio.nicho]||NICHOS.outro;
   const titles={home:'Início',vender:'Vender',gastos:'Gastos',fiado:'Fiado',numeros:'Números',fechar:'Fechar o dia'};
@@ -485,6 +571,7 @@ function render(){
   $app.innerHTML=`
   <header class="top">${podeVoltarTela()?`<button class="voltar" data-a="voltar" aria-label="Voltar para a tela anterior">${ic('voltar')}Voltar</button>`:`<div class="logo" aria-hidden="true">360°</div>`}<div class="letreiro"><h1>${esc(S.negocio.nome)}</h1><small>${isAj()?'Ajudante: '+esc(ajNome())+' · ':n.e+' '}${titles[ui.tab]}</small></div>
   ${isAj()?`<button class="iconbtn" data-a="sairAjudante" aria-label="Voltar para o dono">${ic('cadeado')}</button>`:`<button class="iconbtn" data-a="ajustes" aria-label="Ajustes">${ic('ajustes')}</button>`}</header>
+  ${S.negocio.conta&&S.negocio.conta.status==='suspenso'&&!isAj()?`<div class="ajbar">Sua conta está suspensa. Fale com o suporte do Gestão 360°.</div>`:''}
   ${S.demo&&!isAj()?`<div class="demo"><span>Dados de exemplo: não são do seu negócio</span><button data-a="reset">Apagar</button></div>`:''}
   ${isAj()?`<div class="ajbar">Modo ajudante: só vender, lançar gastos e fechar o dia</div>`:''}
   ${({home:vHome,vender:vVender,gastos:vGastos,fiado:vFiado,numeros:vNumeros,fechar:vFechar})[ui.tab]()}
@@ -508,7 +595,7 @@ function vOnboarding(){
   <div class="niches">${Object.entries(NICHOS).map(([k,v])=>`<button class="niche ${sel===k?'on':''}" data-a="pickNicho" data-v="${k}"><span>${v.e}</span>${v.nome}</button>`).join('')}</div>
   <h2>2. Nome do negócio</h2>
   <input class="inp" id="obNome" placeholder="Ex.: Churrasquinho do Zé" value="${esc(ui.sheetData.nome||'')}" maxlength="40" aria-label="Nome do negócio">
-  <label class="aceite"><input type="checkbox" id="obAceite" ${ui.sheetData.aceite?'checked':''}> <span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">termos de uso e a política de privacidade</a>. Entendo que, no piloto, os dados ficam só neste celular.</span></label>
+  <label class="aceite"><input type="checkbox" id="obAceite" ${ui.sheetData.aceite?'checked':''}> <span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">termos de uso e a política de privacidade</a>. ${NUVEM?'Os dados ficam neste celular e uma cópia fica guardada na nuvem.':'Entendo que, no piloto, os dados ficam só neste celular.'}</span></label>
   <button class="btn link" data-a="criar" data-demo="1">Quero ver com dados de exemplo</button>
   <div class="obbar"><div class="errtxt" id="obErr" role="alert"></div><button class="btn pri" data-a="criar">Começar a usar</button></div>
   </div>`;
@@ -1200,14 +1287,15 @@ function shAjustes(){
   :`<p class="mini" style="margin:0 2px">Deixe alguém vender por você sem ver seus números nem apagar nada.</p><button class="btn ghost" data-a="cfgAjudante">+ Configurar ajudante</button>`}
   <h2>Tamanho da letra</h2>
   <div class="seg two"><button class="${n.grande?'':'on'}" data-a="letra" data-v="">Normal</button><button class="${n.grande?'on':''}" data-a="letra" data-v="1" style="font-size:20px">Grande</button></div>
+  ${NUVEM&&conta()?`<h2>Sua conta</h2><div class="card"><b>${esc(conta().email||'')}</b><p class="mini" style="margin:4px 0 0">${S._sync&&S._sync===S._ver?'Tudo copiado para a nuvem ✓':'Seus dados vão para a nuvem quando tiver internet.'}</p></div><button class="btn link" data-a="sairConta2">Sair da conta</button>`:''}
   <h2>Segurança dos dados</h2>
-  <p class="mini" style="margin:0 2px">Seus dados ficam só neste celular. Faça a cópia toda semana e guarde o arquivo (mande para você no WhatsApp ou e-mail).${S.negocio.ultBackup?' Última cópia: '+fdata(S.negocio.ultBackup)+'.':' Você ainda não fez nenhuma cópia.'}</p>
+  <p class="mini" style="margin:0 2px">${NUVEM&&conta()?'Além da nuvem, você pode guardar uma cópia em arquivo.':'Seus dados ficam só neste celular.'} Faça a cópia toda semana e guarde o arquivo (mande para você no WhatsApp ou e-mail).${S.negocio.ultBackup?' Última cópia: '+fdata(S.negocio.ultBackup)+'.':' Você ainda não fez nenhuma cópia.'}</p>
   <button class="btn pri" data-a="backup">Fazer cópia de segurança</button>
   <label class="btn ghost" style="cursor:pointer">Restaurar cópia<input type="file" id="restore" accept="application/json" hidden></label>
   <button class="btn ghost" data-a="demo">Encher com dados de exemplo</button>
   <button class="btn link" data-a="reset" style="color:var(--out)">Apagar tudo e recomeçar</button>
   ${instalavel()?`<h2>Instalar no celular</h2>${ui.promptInstalar?`<button class="btn ghost" data-a="instalar">Instalar o Gestão 360° na tela do celular</button>`:`<p class="mini" style="margin:0 2px">No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android: abra o menu do navegador (⋮) e toque em "Instalar app" ou "Adicionar à tela inicial".</p>`}`:''}
-  <p class="mini" style="text-align:center">Gestão 360° · versão piloto · seus dados ficam só neste celular<br><a href="termos.html" target="_blank" rel="noopener" style="color:inherit;font-weight:800">Termos de uso e privacidade</a></p>`);
+  <p class="mini" style="text-align:center">Gestão 360° · versão piloto${NUVEM&&conta()?' · cópia na nuvem':' · seus dados ficam só neste celular'}<br><a href="termos.html" target="_blank" rel="noopener" style="color:inherit;font-weight:800">Termos de uso e privacidade</a></p>`);
 }
 function instalavel(){try{return !(matchMedia('(display-mode: standalone)').matches||navigator.standalone)}catch(e){return false}}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ui.promptInstalar=e});
@@ -1294,7 +1382,7 @@ const A={
     if(!nome&&!d.demo){err.textContent='Digite o nome do seu negócio.';return}
     if(!(document.getElementById('obAceite')||{}).checked){err.textContent='Para começar, marque que leu e aceita os termos de uso.';document.getElementById('obAceite').focus();return}
     const N=NICHOS[nicho];
-    const grande=!!ui.sheetData.grande;S=blank();S.negocio={nome:nome||('Meu '+N.nome.split(' /')[0]),nicho,criado:Date.now(),pix:'',cidade:'',mods:modsPadrao(nicho),grande,aceite:{versao:'piloto-1',ts:Date.now()}};
+    const grande=!!ui.sheetData.grande;S=blank();S.negocio={nome:nome||('Meu '+N.nome.split(' /')[0]),nicho,criado:Date.now(),pix:'',cidade:'',mods:modsPadrao(nicho),grande,aceite:{versao:NUVEM?'piloto-2':'piloto-1',ts:Date.now()}};
     S.produtos=N.prods.map(([emoji,nome,preco])=>({id:uid(),emoji,nome,preco}));
     if(NICHOS_COMIDA.includes(nicho)){S.grupos=[...GRUPOS_COMIDA];S.produtos.forEach(p=>p.grupo=grupoDe(p))}
     S.categorias=[...N.gastos];
@@ -1302,6 +1390,7 @@ const A={
     if(d.demo)gerarDemo();
     ui.tab='home';window.scrollTo(0,0);render();
     cardapioDoLink();
+    if(NUVEM&&conta())criaEmpresa().catch(()=>{});
   },
   add(d){ui.cart[d.id]=(ui.cart[d.id]||0)+1;vib();render()},
   sub(d){ui.cart[d.id]=Math.max(0,(ui.cart[d.id]||0)-1);if(!ui.cart[d.id])delete ui.cart[d.id];render()},
@@ -1327,6 +1416,21 @@ const A={
   editCliente(d){const c=cliente(d.id);ui.sheetData={editId:d.id};openSheet(`<p class="sh-title">Editar cliente</p>${formCliente(c)}<button class="btn pri" data-a="salvarCliente">Salvar</button><button class="btn link" data-a="verCliente" data-id="${d.id}">Voltar</button>`)},
   verCliente(d){shCliente(d.id)},
   lancarConta(d){closeSheet();marca();ui.contaCliente=d.id;ui.cart={};ui.osCobrar=null;ui.orcCobrar=null;ui.tab='vender';ui.vsub='vender';window.scrollTo(0,0);render()},
+  lgModo(d){const e=document.getElementById('lgEmail');ui.lg={modo:d.v,email:e?e.value.trim():(ui.lg||{}).email};render()},
+  async lgEntrar(){const f=lgCampos(true);if(!f)return;const b=document.querySelector('[data-a=lgEntrar]');if(b)b.disabled=true;
+    try{const c=await sb();const {data,error}=await c.auth.signInWithPassword({email:f.email,password:f.senha});if(error)return f.err(traduzErro(error));await posLogin(data.session?data.session.user:data.user)}
+    catch(e){f.err(traduzErro(e))}finally{if(b)b.disabled=false}},
+  async lgCriar(){const f=lgCampos(true);if(!f)return;const b=document.querySelector('[data-a=lgCriar]');if(b)b.disabled=true;
+    try{const c=await sb();const {data,error}=await c.auth.signUp({email:f.email,password:f.senha,options:{emailRedirectTo:baseURL()}});if(error)return f.err(traduzErro(error));
+      if(!data.session){ui.lg={modo:'confirmar',email:f.email};return render()}await posLogin(data.session.user)}
+    catch(e){f.err(traduzErro(e))}finally{if(b)b.disabled=false}},
+  async lgEsqueci(){const f=lgCampos(false);if(!f)return;try{const c=await sb();const {error}=await c.auth.resetPasswordForEmail(f.email,{redirectTo:baseURL()});if(error)return f.err(traduzErro(error));ui.lg={modo:'enviado',email:f.email};render()}catch(e){f.err(traduzErro(e))}},
+  async lgNovaSenha(){const f=lgCampos(true);if(!f)return;try{const c=await sb();const {error}=await c.auth.updateUser({password:f.senha});if(error)return f.err(traduzErro(error));
+    const {data}=await c.auth.getSession();try{history.replaceState(history.state,'',baseURL())}catch(e){}ui.lg=null;if(data&&data.session)await posLogin(data.session.user);else render();toast('Senha nova salva ✓')}catch(e){f.err(traduzErro(e))}},
+  sairConta2(){ask('Sair da conta neste celular? Seus dados ficam guardados na nuvem e voltam quando você entrar de novo.','Sim, sair',async()=>{
+    await sincronizar();if(S.negocio&&S._sync!==S._ver){closeSheet();return toast('Sem internet agora: espere conectar para sair, senão você perde o que ainda não foi copiado.')}
+    try{const c=await sb();await c.auth.signOut()}catch(e){}
+    setConta(null);try{localStorage.removeItem(KEY)}catch(e){}S=blank();ui={tab:'home',cart:{},periodo:'hoje',sheetData:{},hist:[],pilha:[]};closeSheet();render()})},
   sairConta(){const m=ui.comanda;ui.contaCliente=null;ui.comanda=null;ui.cart={};if(m){ui.tab='vender';ui.vsub='mesas';window.scrollTo(0,0);render()}else voltar()},
   grupo(d){ui.grupo=d.v||'';render()},
   novaMesa(){ui.sheetData={};shNovaMesa()},
@@ -1520,7 +1624,7 @@ const A={
   },
   backupVelho(){try{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gestao360-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Não foi possível baixar aqui.')}},
   demo(d){if(!d.ok)return ask('Adicionar 30 dias de vendas e gastos de exemplo?','Sim, adicionar',()=>A.demo({ok:1}),'pri');gerarDemo();closeSheet();render();toast('Dados de exemplo criados')},
-  reset(d){if(!d.ok)return ask('Apagar TODOS os dados deste aparelho?','Sim, apagar tudo',()=>A.reset({ok:1}));try{localStorage.removeItem(KEY)}catch(e){}S=blank();ui={tab:'home',cart:{},periodo:'hoje',sheetData:{},hist:[],pilha:[]};closeSheet();render()},
+  reset(d){if(!d.ok)return ask('Apagar TODOS os dados deste aparelho?','Sim, apagar tudo',()=>A.reset({ok:1}));try{localStorage.removeItem(KEY)}catch(e){}S=blank();S._ver=Date.now();guardaLocal();ui={tab:'home',cart:{},periodo:'hoje',sheetData:{},hist:[],pilha:[]};closeSheet();render()},
 };
 
 document.addEventListener('click',e=>{
@@ -1591,8 +1695,12 @@ function cardapioDoLink(){
   if(!/^[a-z0-9-]{1,40}$/.test(nome))return;
   fetch('cardapios/'+nome+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d)carregarCardapio(d)}).catch(()=>{});
 }
+if(/type=recovery/.test(location.hash)){ui.lg={modo:'novaSenha'};sb().catch(()=>{})}
 render();
 cardapioDoLink();
+if(NUVEM&&conta()){(async()=>{try{const c=await sb();const {data}=await c.auth.getSession();const cta=conta();
+  if(data&&data.session&&cta&&cta.empresaId){if(await puxarDaNuvem(cta.empresaId))render();sincronizar()}else if(data&&data.session&&cta&&!cta.empresaId&&S.negocio)criaEmpresa()}catch(e){}})()}
+addEventListener('online',()=>sincronizar());
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window.self)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 </script>
 </body>
